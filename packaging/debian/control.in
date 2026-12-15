@@ -1,0 +1,16 @@
+Package: soundbeam
+Version: @VERSION@
+Section: sound
+Priority: optional
+Architecture: @ARCH@
+Replaces: audio-relay (<< 0.3.0)
+Breaks: audio-relay (<< 0.3.0)
+Depends: pulseaudio-utils, libgtk-3-0, libnss3, libasound2, libatk1.0-0,
+ libatk-bridge2.0-0, libcups2, libdrm2, libxkbcommon0, libxcomposite1,
+ libxdamage1, libxfixes3, libxrandr2, libgbm1, libxshmfence1
+Recommends: pipewire-pulse | pulseaudio
+Maintainer: SoundBeam Maintainers <soundbeam@example.invalid>
+Description: Stream laptop system audio to mobile devices
+ SoundBeam is a low-latency local system-audio relay with a desktop studio,
+ QR-based Android camera pairing, background audio service, and per-user
+ DSP sound tunings. Requires PulseAudio or PipeWire's PulseAudio layer.

@@ -1,0 +1,1962 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>SoundBeam — Listener</title>
+  <link rel="icon" href="/icon.png" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #04060d;
+      --glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.095), rgba(255, 255, 255, 0.022));
+      --glass-strong: linear-gradient(160deg, rgba(22, 30, 54, 0.9), rgba(10, 14, 26, 0.96));
+      --glass-border: rgba(255, 255, 255, 0.15);
+      --glass-highlight: rgba(255, 255, 255, 0.26);
+      --text: #f8fafc;
+      --muted: rgba(226, 232, 240, 0.68);
+      --accent: #22c55e;
+      --purple: #7c5cff;
+      --cyan: #38bdf8;
+      --warn: #f59e0b;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --spring-physics: linear(
+        0, 0.009 1.1%, 0.038 2.3%, 0.145 4.9%, 0.692 12.6%,
+        0.968 17.8%, 1.078 21%, 1.124 23.6%, 1.132 25.9%,
+        1.116 28.4%, 1.031 35.8%, 0.992 41.3%, 0.98 46.2%,
+        0.985 52%, 1.003 63.1%, 1.001 79.4%, 1
+      );
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, system-ui, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 18% 8%, rgba(56, 189, 248, 0.18), transparent 24rem),
+        radial-gradient(circle at 84% 88%, rgba(124, 92, 255, 0.20), transparent 26rem),
+        var(--bg);
+      touch-action: manipulation;
+      transition: background 500ms var(--ease-out);
+    }
+
+    body.is-live {
+      background:
+        radial-gradient(circle at 20% 8%, rgba(34, 197, 94, 0.22), transparent 26rem),
+        radial-gradient(circle at 84% 90%, rgba(56, 189, 248, 0.18), transparent 26rem),
+        var(--bg);
+    }
+
+    body {
+      padding: 12px 12px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    body.embedded { padding: 6px 8px 14px; }
+
+    .shell {
+      width: min(560px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      animation: glassEnter 420ms var(--ease-out) both;
+    }
+
+    @keyframes glassEnter {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.9); opacity: 0.9; }
+      75% { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+
+    @keyframes pingFlash {
+      0% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), 0 0 0 0 rgba(56, 189, 248, 0.72); border-color: rgba(56, 189, 248, 0.95); }
+      65% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 0 0 14px rgba(56, 189, 248, 0); border-color: rgba(124, 92, 255, 0.75); }
+      100% { box-shadow: inset 0 1px 0 var(--glass-highlight); }
+    }
+
+    h1 {
+      margin: 0 0 2px;
+      font-size: clamp(1.25rem, 4.6vw, 1.65rem);
+      letter-spacing: -0.03em;
+    }
+
+    .glass-card {
+      position: relative;
+      overflow: hidden;
+      padding: 14px;
+      border-radius: 26px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        0 18px 46px rgba(0, 0, 0, 0.34);
+      backdrop-filter: blur(26px) saturate(185%);
+      -webkit-backdrop-filter: blur(26px) saturate(185%);
+      transition: border-color 240ms ease, box-shadow 240ms ease;
+    }
+
+    .glass-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 12%;
+      right: 12%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+      pointer-events: none;
+    }
+
+    .status-card {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .status-card.is-live {
+      border-color: rgba(34, 197, 94, 0.5);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.28),
+        0 20px 54px rgba(34, 197, 94, 0.16);
+    }
+
+    .status-card.is-pinged { animation: pingFlash 1.1s ease-out 2; }
+
+    .pill-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .glass-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.075);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .glass-pill.live {
+      border-color: rgba(34, 197, 94, 0.52);
+      background: rgba(34, 197, 94, 0.18);
+      color: #dcfce7;
+    }
+
+    .glass-pill.host-ready {
+      border-color: rgba(124, 92, 255, 0.52);
+      background: rgba(124, 92, 255, 0.2);
+      color: #ede9fe;
+    }
+
+    .glass-pill.cyan {
+      border-color: rgba(56, 189, 248, 0.52);
+      background: rgba(56, 189, 248, 0.16);
+      color: #e0f2fe;
+    }
+
+    .glass-pill.warn {
+      border-color: rgba(245, 158, 11, 0.52);
+      background: rgba(245, 158, 11, 0.18);
+      color: #fef3c7;
+    }
+
+    .dot {
+      position: relative;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+      flex: 0 0 auto;
+    }
+
+    .dot.live { background: var(--accent); }
+    .dot.live::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulseRing 1.7s var(--ease-out) infinite;
+    }
+    .dot.ready { background: var(--cyan); }
+
+    /* iOS Liquid Glass Sliding Segmented Control */
+    .tabs-bar {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.30);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+    }
+
+    .tabs-glider {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      width: calc(50% - 4px);
+      border-radius: 999px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 4px 14px rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: transform 460ms var(--spring-physics);
+      pointer-events: none;
+    }
+
+    .tabs-bar.is-tuning .tabs-glider {
+      transform: translateX(100%);
+    }
+
+    .tab-btn {
+      position: relative;
+      z-index: 1;
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: color 200ms ease, transform 360ms var(--spring-physics);
+    }
+
+    .tab-btn:active { transform: scale(0.96); }
+    .tab-btn.active { color: #ffffff; }
+
+    .tab-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      animation: glassEnter 280ms var(--ease-out) both;
+    }
+
+    /* Mobile Breathing Particle Orb Hero */
+    .orb-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 6px 2px;
+    }
+
+    .orb-frame {
+      width: 176px;
+      height: 176px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.045), transparent 68%);
+      cursor: pointer;
+      transition: transform 460ms var(--spring-physics);
+    }
+
+    .orb-frame:active { transform: scale(0.95); }
+
+    .orb-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .orb-caption {
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-align: center;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      max-width: 100%;
+      transition: transform 420ms var(--spring-physics), background 220ms ease, border-color 220ms ease;
+    }
+
+    .orb-caption.talking {
+      transform: scale(1.04);
+      border-color: rgba(56, 189, 248, 0.65);
+      background: rgba(56, 189, 248, 0.2);
+    }
+
+    .link-strip {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px;
+    }
+
+    .node-mini {
+      padding: 8px 11px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.048);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      min-width: 0;
+    }
+
+    .node-mini.active { border-color: rgba(56, 189, 248, 0.45); }
+    .status-card.is-live .node-mini.active { border-color: rgba(34, 197, 94, 0.5); }
+
+    .node-label {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .node-val {
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* VU Meter */
+    .vu-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 9px 12px;
+      border-radius: 15px;
+      background: rgba(0, 0, 0, 0.26);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .vu-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .vu-bar-bg {
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .vu-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e, #38bdf8, #a78bfa);
+      transition: width 60ms linear;
+    }
+
+    .volume-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.048);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    /* Brand-consistent Liquid Glass Range Sliders (WebKit + Firefox separate rules) */
+    input[type="range"] {
+      --slider-track-size: 7px;
+      --slider-thumb-size: 20px;
+      --slider-track-radius: 999px;
+      --slider-thumb-radius: 50%;
+      --slider-track-color: rgba(255, 255, 255, 0.14);
+      --slider-fill-color: #38bdf8;
+      --slider-thumb-color: #f8fafc;
+      --attr-min: 0;
+      --attr-max: 100;
+      --control-value: 100;
+      --slider-progress: calc((var(--control-value) - var(--attr-min)) / (var(--attr-max) - var(--attr-min)) * 100%);
+      appearance: none;
+      -webkit-appearance: none;
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"].eq-slider {
+      --slider-fill-color: #a78bfa;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: linear-gradient(
+        to right,
+        var(--slider-fill-color) var(--slider-progress),
+        var(--slider-track-color) var(--slider-progress)
+      );
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: var(--slider-thumb-size);
+      height: var(--slider-thumb-size);
+      margin-top: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 12px rgba(56, 189, 248, 0.35);
+      transition: transform 240ms var(--spring-physics);
+    }
+
+    input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.16); }
+
+    input[type="range"]::-moz-range-track {
+      height: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-track-color);
+    }
+
+    input[type="range"]::-moz-range-progress {
+      height: var(--slider-track-size);
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-fill-color);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: var(--slider-thumb-size);
+      height: var(--slider-thumb-size);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    input[type="range"]:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 3px;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    button.action-btn {
+      min-height: 44px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #052210;
+      background: linear-gradient(145deg, #4ade80, #22c55e);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 22px rgba(34, 197, 94, 0.28);
+      font: inherit;
+      font-size: 0.87rem;
+      font-weight: 750;
+      cursor: pointer;
+      transition: transform 420ms var(--spring-physics), filter 160ms ease;
+    }
+
+    button.action-btn:active:not(:disabled) { transform: scale(0.95); }
+
+    button.action-btn:disabled {
+      color: rgba(255, 255, 255, 0.36);
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.1);
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    button.secondary {
+      background: rgba(255, 255, 255, 0.085);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: #f8fafc;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    button.primary-purple {
+      background: linear-gradient(145deg, #8b6eff, #6346e8);
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 8px 22px rgba(124, 92, 255, 0.3);
+    }
+
+    button.btn-sm {
+      min-height: 34px;
+      padding: 5px 12px;
+      font-size: 0.77rem;
+    }
+
+    /* Sound Tuning Grid */
+    .presets-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .preset-chip {
+      padding: 10px 11px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.045);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 180ms ease, background 180ms ease, transform 420ms var(--spring-physics);
+    }
+
+    .preset-chip:active { transform: scale(0.95); }
+
+    .preset-chip.active {
+      border-color: rgba(56, 189, 248, 0.78);
+      background: linear-gradient(145deg, rgba(124, 92, 255, 0.28), rgba(56, 189, 248, 0.16));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 22px rgba(56, 189, 248, 0.18);
+    }
+
+    .preset-name { font-size: 0.83rem; font-weight: 750; }
+    .preset-desc { font-size: 0.71rem; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+
+    .tuning-sliders {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 12px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(0, 0, 0, 0.24);
+    }
+
+    .slider-row { display: flex; flex-direction: column; gap: 2px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 0.77rem; font-weight: 650; }
+
+    .comp-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 3px;
+    }
+
+    .width-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-top: 3px;
+    }
+
+    .comp-btn {
+      min-height: 33px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 380ms var(--spring-physics), background 180ms ease;
+    }
+
+    .comp-btn:active { transform: scale(0.94); }
+
+    .comp-btn.active {
+      border-color: rgba(56, 189, 248, 0.78);
+      background: rgba(56, 189, 248, 0.2);
+      color: #e0f2fe;
+    }
+
+    .url-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 6px;
+    }
+
+    input[type="text"], input:not([type]) {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 13px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      outline: none;
+      color: var(--text);
+      background: rgba(4, 6, 13, 0.56);
+      font: inherit;
+    }
+
+    .muted { color: var(--muted); font-size: 0.83rem; line-height: 1.45; }
+    .small { font-size: 0.75rem; }
+
+    #status {
+      text-align: center;
+      color: rgba(248, 250, 252, 0.86);
+      font-weight: 600;
+      font-size: 0.84rem;
+      line-height: 1.35;
+    }
+
+    /* Native Top-Layer Browser Orb Scanner Dialog */
+    dialog.scanner-dialog {
+      margin: auto;
+      padding: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 28px;
+      width: min(440px, calc(100vw - 24px));
+      background: var(--glass-strong);
+      color: var(--text);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(26px) saturate(185%);
+      -webkit-backdrop-filter: blur(26px) saturate(185%);
+    }
+    dialog.scanner-dialog:modal { overscroll-behavior: contain; }
+    dialog.scanner-dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background: rgba(3, 5, 12, 0.78);
+      backdrop-filter: blur(16px);
+    }
+
+    .reticle-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #02040a;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      margin-top: 12px;
+    }
+
+    .reticle-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .reticle-ring {
+      position: absolute;
+      inset: 14%;
+      border-radius: 50%;
+      border: 3px solid rgba(56, 189, 248, 0.8);
+      box-shadow: 0 0 0 9999px rgba(4, 6, 13, 0.54), 0 0 28px rgba(124, 92, 255, 0.55);
+      pointer-events: none;
+      transition: transform 120ms ease, border-color 180ms ease;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%) translateY(16px);
+      z-index: 80;
+      padding: 8px 15px;
+      border-radius: 999px;
+      background: rgba(18, 28, 56, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      backdrop-filter: blur(18px);
+      color: #f8fafc;
+      font-size: 0.81rem;
+      font-weight: 650;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 400ms var(--spring-physics);
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01s !important; }
+      .shell, .tab-panel, .dot.live::after { animation: none !important; }
+    }
+
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div id="browserHeader">
+      <h1>SoundBeam — Listener</h1>
+      <p class="muted" style="margin: 0;">Apple Liquid Glass audio receiver — pair by scanning the swirling particle orb.</p>
+    </div>
+
+    <div id="appUpdateNotice" class="glass-card" hidden style="padding:12px 16px;border-color:rgba(56,189,248,.42);">
+      <div class="pill-row"><strong id="appUpdateLabel">SoundBeam update available</strong><button id="btnInstallAppUpdate" type="button" class="action-btn primary-purple btn-sm">Update</button></div>
+      <div id="appUpdateProgress" class="muted small" style="margin-top:6px;">Android will ask before installing.</div>
+    </div>
+
+    <div id="urlCard" class="glass-card">
+      <div class="pill-row">
+        <strong>Host Connection</strong>
+        <span id="oobVerifiedPill" class="glass-pill cyan" hidden>Orb OOB Verified ✓</span>
+      </div>
+      <div class="url-row">
+        <input id="serverUrl" value="" placeholder="http://192.168.1.10:3000" />
+        <button id="btnScanOrb" type="button" class="action-btn primary-purple btn-sm" style="min-height: 42px; flex: 0 0 auto;">Scan Orb</button>
+      </div>
+      <div class="muted small" style="margin-top: 6px;">Point camera at the host’s swirling orb, or enter its LAN IP manually.</div>
+    </div>
+
+    <div id="statusCard" class="glass-card status-card">
+      <div class="pill-row">
+        <span id="hostBadge" class="glass-pill">
+          <span id="hostBadgeDot" class="dot"></span>
+          <span id="hostBadgeText">Connecting…</span>
+        </span>
+        <div class="pill-group">
+          <span id="latencyPill" class="glass-pill cyan">~22 ms</span>
+          <span id="listenersPill" class="glass-pill">0 online</span>
+        </div>
+      </div>
+
+      <div id="tabsBar" class="tabs-bar" role="tablist">
+        <div class="tabs-glider" aria-hidden="true"></div>
+        <button id="tabPlayerBtn" type="button" class="tab-btn active" role="tab" aria-selected="true">Live Player</button>
+        <button id="tabTuningBtn" type="button" class="tab-btn" role="tab" aria-selected="false">Sound Tuning (<span id="activePresetShort">Balanced</span>)</button>
+      </div>
+
+      <!-- Tab 1: Live Player + Breathing Orb -->
+      <div id="playerPanel" class="tab-panel">
+        <div class="orb-hero">
+          <div class="orb-frame">
+            <canvas id="listenerOrbCanvas" class="orb-canvas"></canvas>
+          </div>
+          <div id="orbConversationPill" class="orb-caption">Waiting to pair…</div>
+        </div>
+
+        <div class="link-strip">
+          <div id="laptopNode" class="node-mini">
+            <div class="node-label">Host Machine</div>
+            <div id="laptopNameEl" class="node-val">Searching…</div>
+          </div>
+          <div id="phoneNode" class="node-mini active">
+            <div class="node-label">This Device</div>
+            <div id="phoneNameEl" class="node-val">Listener</div>
+          </div>
+        </div>
+
+        <div id="status">Idle</div>
+
+        <div id="hostMutedBanner" class="glass-pill warn" style="justify-content: center;" hidden>
+          Muted by host — waiting to unmute
+        </div>
+
+        <div class="vu-wrap" aria-label="Live host audio level">
+          <div class="vu-row">
+            <span>L</span>
+            <div class="vu-bar-bg"><div id="vuLeft" class="vu-bar-fill"></div></div>
+          </div>
+          <div class="vu-row">
+            <span>R</span>
+            <div class="vu-bar-bg"><div id="vuRight" class="vu-bar-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="volume-card">
+          <button id="btnMute" type="button" class="action-btn secondary btn-sm" style="flex: 0 0 auto;">Mute</button>
+          <input id="volumeSlider" type="range" min="0" max="100" value="100" aria-label="Playback volume" />
+          <span id="volumeLabel" class="small" style="min-width: 36px; text-align: right; font-weight: 700;">100%</span>
+        </div>
+
+        <div class="btn-row">
+          <button id="btnEnableAudio" type="button" class="action-btn">Enable Audio</button>
+          <button id="btnPingLaptop" type="button" class="action-btn primary-purple" disabled>Ping Host</button>
+        </div>
+
+        <div class="btn-row">
+          <button id="btnRequestShare" type="button" class="action-btn secondary" style="grid-column: 1 / -1;" hidden>Ask Host to Start Sharing</button>
+          <button id="btnJoin" type="button" class="action-btn secondary">Join</button>
+          <button id="btnLeave" type="button" class="action-btn secondary" disabled>Leave</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: Software DSP Sound Tuning -->
+      <div id="tuningPanel" class="tab-panel" hidden>
+        <div class="muted small">Pick your own sound profile for this device — different listeners can use different tunings for the same movie.</div>
+
+        <div id="presetsGrid" class="presets-grid"></div>
+
+        <div class="tuning-sliders">
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="bassSlider">Bass Punch (90 Hz)</label>
+              <span id="bassValLabel">0 dB</span>
+            </div>
+            <input id="bassSlider" class="eq-slider" type="range" min="-6" max="10" step="0.5" value="0" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="claritySlider">Dialogue Clarity (2.5 kHz)</label>
+              <span id="clarityValLabel">0 dB</span>
+            </div>
+            <input id="claritySlider" class="eq-slider" type="range" min="-4" max="7" step="0.5" value="0" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="trebleSlider">Treble &amp; Air (8 kHz)</label>
+              <span id="trebleValLabel">0 dB</span>
+            </div>
+            <input id="trebleSlider" class="eq-slider" type="range" min="-6" max="8" step="0.5" value="0" />
+          </div>
+
+          <div class="slider-row" style="margin-top: 2px;">
+            <div class="slider-head">
+              <span>Dynamic Leveling (Movie Compressor)</span>
+              <span id="compLabel">Off</span>
+            </div>
+            <div class="comp-row">
+              <button type="button" class="comp-btn active" data-comp="off">Off</button>
+              <button type="button" class="comp-btn" data-comp="cinema">Cinema</button>
+              <button type="button" class="comp-btn" data-comp="night">Night Mode</button>
+            </div>
+          </div>
+
+          <div class="slider-row" style="margin-top: 2px;">
+            <div class="slider-head">
+              <span>Spatial Stereo Stage</span>
+              <span id="widthLabel">Normal</span>
+            </div>
+            <div class="width-row">
+              <button type="button" class="comp-btn width-btn active" data-width="normal">Normal</button>
+              <button type="button" class="comp-btn width-btn" data-width="wide">Wide Cinema</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Browser Optical Orb Scanner Dialog -->
+  <dialog id="orbScanModal" class="scanner-dialog" closedby="any" aria-labelledby="orbScanTitle">
+    <div class="pill-row">
+      <strong id="orbScanTitle">Scan Host Particle Orb</strong>
+      <button id="btnCloseOrbScan" type="button" class="action-btn secondary btn-sm">Close</button>
+    </div>
+    <div class="muted small" style="margin-top: 4px;">Center the swirling host orb inside the glowing ring to extract the hidden optical pairing signal.</div>
+    <div class="reticle-box">
+      <video id="orbScanVideo" class="reticle-video" playsinline muted></video>
+      <div id="orbReticleRing" class="reticle-ring"></div>
+    </div>
+    <div id="orbScanStatus" class="muted small" style="margin-top: 10px; text-align: center;">Initializing high-speed camera…</div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status">Ready</div>
+  <audio id="keepAliveAudio" loop playsinline hidden></audio>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/optical-codec.js"></script>
+  <script src="/orb.js"></script>
+  <script src="/orb-scanner.js"></script>
+  <script>
+    const TUNING_STORAGE_KEY = 'soundbeamTuning_v2';
+
+    const PRESETS = [
+      { id: 'Balanced', desc: 'Clean flat reference audio', highpass: 30, bass: 0, mudCut: 0, clarity: 0, treble: 0, comp: 'off', width: 'normal', makeupDb: 0 },
+      { id: 'Cinema IMAX', desc: 'Wide stage, deep punch + leveling', highpass: 42, bass: 5.5, mudCut: -2.5, clarity: 2.5, treble: 2.0, comp: 'cinema', width: 'wide', makeupDb: 1.5 },
+      { id: 'Crystal Voice', desc: 'Sharp movie dialogue & vocals', highpass: 95, bass: -1.5, mudCut: -3.5, clarity: 5.0, treble: 2.0, comp: 'cinema', width: 'normal', makeupDb: 2.0 },
+      { id: 'Deep Bass', desc: 'Heavy low-end impact for action & music', highpass: 32, bass: 8.5, mudCut: -2.0, clarity: 1.0, treble: 1.5, comp: 'cinema', width: 'wide', makeupDb: 1.0 },
+      { id: 'Night Mode', desc: 'Clear whispers, tamed loud booms', highpass: 90, bass: -2.0, mudCut: -2.5, clarity: 4.0, treble: 1.5, comp: 'night', width: 'normal', makeupDb: 4.5 },
+      { id: 'Action & SFX', desc: 'Crisp detail, footsteps & wide punch', highpass: 45, bass: 4.5, mudCut: -2.0, clarity: 3.5, treble: 4.0, comp: 'cinema', width: 'wide', makeupDb: 1.5 },
+    ];
+
+    function syncRangeVisual(slider) {
+      slider.style.setProperty('--attr-min', slider.min || 0);
+      slider.style.setProperty('--attr-max', slider.max || 100);
+      slider.style.setProperty('--control-value', slider.value);
+    }
+
+    const serverUrlEl = document.getElementById('serverUrl');
+    const btnScanOrb = document.getElementById('btnScanOrb');
+    const oobVerifiedPill = document.getElementById('oobVerifiedPill');
+    const orbScanModal = document.getElementById('orbScanModal');
+    const orbScanVideo = document.getElementById('orbScanVideo');
+    const orbReticleRing = document.getElementById('orbReticleRing');
+    const orbScanStatus = document.getElementById('orbScanStatus');
+    const btnCloseOrbScan = document.getElementById('btnCloseOrbScan');
+
+    const btnJoin = document.getElementById('btnJoin');
+    const btnLeave = document.getElementById('btnLeave');
+    const btnEnableAudio = document.getElementById('btnEnableAudio');
+    const btnPingLaptop = document.getElementById('btnPingLaptop');
+    const btnRequestShare = document.getElementById('btnRequestShare');
+    const btnMute = document.getElementById('btnMute');
+    const volumeSlider = document.getElementById('volumeSlider');
+    const volumeLabel = document.getElementById('volumeLabel');
+    const statusEl = document.getElementById('status');
+    const statusCardEl = document.getElementById('statusCard');
+    const hostBadgeEl = document.getElementById('hostBadge');
+    const hostBadgeDotEl = document.getElementById('hostBadgeDot');
+    const hostBadgeTextEl = document.getElementById('hostBadgeText');
+    const latencyPillEl = document.getElementById('latencyPill');
+    const listenersPillEl = document.getElementById('listenersPill');
+    const browserHeaderEl = document.getElementById('browserHeader');
+    const urlCardEl = document.getElementById('urlCard');
+    const laptopNodeEl = document.getElementById('laptopNode');
+    const laptopNameEl = document.getElementById('laptopNameEl');
+    const phoneNameEl = document.getElementById('phoneNameEl');
+    const hostMutedBannerEl = document.getElementById('hostMutedBanner');
+    const vuLeftEl = document.getElementById('vuLeft');
+    const vuRightEl = document.getElementById('vuRight');
+    const orbConversationPillEl = document.getElementById('orbConversationPill');
+    const toastEl = document.getElementById('toast');
+
+    const tabsBar = document.getElementById('tabsBar');
+    const tabPlayerBtn = document.getElementById('tabPlayerBtn');
+    const tabTuningBtn = document.getElementById('tabTuningBtn');
+    const playerPanel = document.getElementById('playerPanel');
+    const tuningPanel = document.getElementById('tuningPanel');
+    const presetsGrid = document.getElementById('presetsGrid');
+    const activePresetShort = document.getElementById('activePresetShort');
+    const bassSlider = document.getElementById('bassSlider');
+    const claritySlider = document.getElementById('claritySlider');
+    const trebleSlider = document.getElementById('trebleSlider');
+    const bassValLabel = document.getElementById('bassValLabel');
+    const clarityValLabel = document.getElementById('clarityValLabel');
+    const trebleValLabel = document.getElementById('trebleValLabel');
+    const compLabel = document.getElementById('compLabel');
+    const widthLabel = document.getElementById('widthLabel');
+    const compBtns = Array.from(document.querySelectorAll('.comp-btn:not(.width-btn)'));
+    const widthBtns = Array.from(document.querySelectorAll('.width-btn'));
+
+    const listenerOrb = new SoundBeamOrb(document.getElementById('listenerOrbCanvas'), {
+      initialState: 'waiting',
+      particleCount: 160,
+    });
+
+    if (!serverUrlEl.value) serverUrlEl.value = window.location.origin;
+    const query = new URLSearchParams(window.location.search);
+    const serverFromLink = query.get('server');
+    if (serverFromLink) serverUrlEl.value = serverFromLink;
+    let activeOobToken = query.get('oobToken') || '';
+    let activePairingMethod = query.get('pairing') || (activeOobToken ? 'Orb Optical' : 'Direct LAN');
+    let reconnectStorageKey = '';
+    let reconnectToken = '';
+    try {
+      reconnectStorageKey = `soundbeam:reconnect:${new URL(serverUrlEl.value).origin}`;
+      reconnectToken = localStorage.getItem(reconnectStorageKey) || '';
+    } catch (_) {}
+    if (activeOobToken) {
+      query.delete('oobToken');
+      const cleanedQuery = query.toString();
+      history.replaceState(null, '', `${window.location.pathname}${cleanedQuery ? `?${cleanedQuery}` : ''}${window.location.hash}`);
+    }
+
+    const isAndroidApp = query.get('client') === 'android';
+    if (isAndroidApp) {
+      document.body.classList.add('embedded');
+      browserHeaderEl.hidden = true;
+      urlCardEl.hidden = true;
+    }
+
+    function detectDeviceInfo() {
+      const explicitDevice = query.get('device');
+      if (isAndroidApp) {
+        return { clientType: 'Android App', deviceName: explicitDevice || 'Android Phone' };
+      }
+      const ua = navigator.userAgent || '';
+      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+      let browser = 'Browser';
+      if (/Edg/i.test(ua)) browser = 'Edge';
+      else if (/Chrome/i.test(ua)) browser = 'Chrome';
+      else if (/Firefox/i.test(ua)) browser = 'Firefox';
+      else if (/Safari/i.test(ua)) browser = 'Safari';
+      return { clientType: isMobile ? 'Mobile Browser' : 'Web Browser', deviceName: `${browser}${isMobile ? ' Mobile' : ''}` };
+    }
+
+    const deviceInfo = detectDeviceInfo();
+    phoneNameEl.textContent = deviceInfo.deviceName;
+
+    const appUpdateNotice = document.getElementById('appUpdateNotice');
+    const appUpdateLabel = document.getElementById('appUpdateLabel');
+    const appUpdateProgress = document.getElementById('appUpdateProgress');
+    const btnInstallAppUpdate = document.getElementById('btnInstallAppUpdate');
+    let availableAppUpdate = null;
+    window.soundbeamUpdateProgress = (percent) => {
+      appUpdateProgress.textContent = percent >= 100 ? 'Verifying APK…' : `Downloading update · ${percent}%`;
+      btnInstallAppUpdate.disabled = true;
+    };
+    window.soundbeamUpdateFailed = () => {
+      appUpdateProgress.textContent = 'Download failed. You can retry the update.';
+      btnInstallAppUpdate.disabled = false;
+      btnInstallAppUpdate.textContent = 'Retry Update';
+    };
+    btnInstallAppUpdate.onclick = () => {
+      if (!availableAppUpdate || !window.SoundBeamBridge?.installAppUpdate) return;
+      appUpdateProgress.textContent = 'Checking install permission…';
+      window.SoundBeamBridge.installAppUpdate(availableAppUpdate.url, availableAppUpdate.sha256);
+      btnInstallAppUpdate.disabled = true;
+    };
+
+    async function checkAndroidAppUpdate() {
+      if (!isAndroidApp || !window.SoundBeamBridge?.getAppVersionCode) return;
+      try {
+        const response = await fetch('/api/download-info', { cache: 'no-store' });
+        if (!response.ok) return;
+        const info = await response.json();
+        const installedCode = Number(window.SoundBeamBridge.getAppVersionCode());
+        if (!info.available || Number(info.versionCode) <= installedCode) return;
+        availableAppUpdate = info;
+        appUpdateLabel.textContent = `SoundBeam ${info.versionName} is ready`;
+        appUpdateProgress.textContent = `${(info.sizeBytes / 1048576).toFixed(1)} MB · verified download · Android confirmation required`;
+        appUpdateNotice.hidden = false;
+      } catch (_) {}
+    }
+    checkAndroidAppUpdate();
+
+    tabPlayerBtn.onclick = () => {
+      tabsBar.classList.remove('is-tuning');
+      tabPlayerBtn.classList.add('active');
+      tabTuningBtn.classList.remove('active');
+      tabPlayerBtn.setAttribute('aria-selected', 'true');
+      tabTuningBtn.setAttribute('aria-selected', 'false');
+      playerPanel.hidden = false;
+      tuningPanel.hidden = true;
+    };
+
+    tabTuningBtn.onclick = () => {
+      tabsBar.classList.add('is-tuning');
+      tabTuningBtn.classList.add('active');
+      tabPlayerBtn.classList.remove('active');
+      tabTuningBtn.setAttribute('aria-selected', 'true');
+      tabPlayerBtn.setAttribute('aria-selected', 'false');
+      tuningPanel.hidden = false;
+      playerPanel.hidden = true;
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    async function startWebUpdateMonitor() {
+      let activeVersion = null;
+      const check = async () => {
+        try {
+          const response = await fetch('/api/web-version', { cache: 'no-store' });
+          if (!response.ok) return;
+          const { version } = await response.json();
+          if (!activeVersion) { activeVersion = version; return; }
+          if (version === activeVersion || document.getElementById('webUpdateBanner')) return;
+          const banner = document.createElement('button');
+          banner.id = 'webUpdateBanner';
+          banner.type = 'button';
+          banner.textContent = 'SoundBeam update ready · Reload';
+          banner.style.cssText = 'position:fixed;z-index:120;top:12px;left:50%;transform:translateX(-50%);padding:11px 16px;border:1px solid rgba(255,255,255,.28);border-radius:999px;color:#fff;background:#2865dd;box-shadow:0 12px 36px #0008;font:600 13px system-ui;cursor:pointer';
+          banner.onclick = () => window.location.reload();
+          document.body.append(banner);
+        } catch (_) {}
+      };
+      await check();
+      setInterval(check, 45000);
+    }
+    startWebUpdateMonitor();
+
+    // Browser Camera Orb Scanner
+    let camScanner = null;
+    function closeOrbScanner() {
+      if (camScanner) { camScanner.stop(); camScanner = null; }
+      if (orbScanModal.open) orbScanModal.close();
+    }
+
+    btnScanOrb.onclick = () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Camera access requires HTTPS or localhost/Android app');
+        return;
+      }
+      orbScanStatus.textContent = 'Hold steady over the host particle orb…';
+      orbScanModal.showModal();
+      camScanner = new SoundBeamOrbScanner.CameraOrbScanner(orbScanVideo, {
+        onEnergy: (energy) => {
+          const scale = 1 + energy * 0.05;
+          orbReticleRing.style.transform = `scale(${scale.toFixed(3)})`;
+          orbReticleRing.style.borderColor = energy > 0.35
+            ? 'rgba(34, 197, 94, 0.92)'
+            : 'rgba(56, 189, 248, 0.78)';
+        },
+        onDetected: ({ serverUrl, oobToken }) => {
+          closeOrbScanner();
+          serverUrlEl.value = serverUrl;
+          activeOobToken = oobToken;
+          activePairingMethod = 'Orb Optical';
+          showToast(`Orb decoded! Pairing with ${serverUrl}…`);
+          btnJoin.click();
+        },
+        onError: (err) => {
+          orbScanStatus.textContent = 'Camera unavailable: ' + (err?.message || 'Permission denied');
+        },
+      });
+      camScanner.start();
+    };
+    btnCloseOrbScan.onclick = closeOrbScanner;
+    orbScanModal.addEventListener('close', () => {
+      if (camScanner) { camScanner.stop(); camScanner = null; }
+    });
+
+    let tuning = { ...PRESETS[0] };
+    try {
+      const saved = JSON.parse(localStorage.getItem(TUNING_STORAGE_KEY) || 'null');
+      if (saved && typeof saved === 'object') tuning = { ...PRESETS[0], ...saved };
+    } catch (_) {}
+
+    let socket = null;
+    let disconnectNotice = '';
+    let audioContext = null;
+    let dspInputNode = null;
+    let rumbleFilter = null;
+    let bassShelf = null;
+    let mudCut = null;
+    let dialoguePeak = null;
+    let trebleShelf = null;
+    let compressor = null;
+    let makeupGain = null;
+    let widthDirectGainL = null;
+    let widthDirectGainR = null;
+    let widthCrossGainL = null;
+    let widthCrossGainR = null;
+    let masterGain = null;
+    let workletNode = null;
+    let useWorklet = false;
+
+    let nextPlaybackTime = 0;
+    let receivedAudio = false;
+    let isHostPresent = false;
+    let hostName = 'Host';
+    let isSharing = false;
+    let isHostMuted = false;
+    let isClientMuted = false;
+    let volumePercent = 100;
+    let resumeAttempted = false;
+    let lastLatencyUpdate = 0;
+    let talkTimer = null;
+
+    function speakOrb(message, pulseKind) {
+      if (pulseKind) listenerOrb.pulse(pulseKind);
+      orbConversationPillEl.textContent = message;
+      orbConversationPillEl.classList.add('talking');
+      clearTimeout(talkTimer);
+      talkTimer = setTimeout(() => {
+        orbConversationPillEl.classList.remove('talking');
+        refreshOrbState();
+      }, 2600);
+    }
+
+    function refreshOrbState() {
+      if (!socket?.connected) {
+        listenerOrb.setState('disconnected');
+        listenerOrb.setSatellites([]);
+        orbConversationPillEl.textContent = 'Not connected';
+      } else if (isHostMuted || isClientMuted) {
+        listenerOrb.setState('muted');
+        listenerOrb.setSatellites([{ ready: false, muted: true }]);
+        orbConversationPillEl.textContent = isHostMuted ? `Muted by ${hostName}` : 'Muted on this device';
+      } else if (isSharing) {
+        listenerOrb.setState('streaming');
+        listenerOrb.setSatellites([{ ready: true, muted: false }]);
+        orbConversationPillEl.textContent = `Receiving live from ${hostName}`;
+      } else if (isHostPresent) {
+        listenerOrb.setState('linked');
+        listenerOrb.setSatellites([{ ready: audioContext?.state === 'running', muted: false }]);
+        orbConversationPillEl.textContent = `Paired with ${hostName}`;
+      } else {
+        listenerOrb.setState('waiting');
+        listenerOrb.setSatellites([]);
+        orbConversationPillEl.textContent = 'Waiting for host…';
+      }
+    }
+
+    function dbToGain(db) { return Math.pow(10, db / 20); }
+
+    function renderTuningUI() {
+      activePresetShort.textContent = tuning.id || 'Custom';
+      bassSlider.value = tuning.bass;
+      claritySlider.value = tuning.clarity;
+      trebleSlider.value = tuning.treble;
+      syncRangeVisual(bassSlider);
+      syncRangeVisual(claritySlider);
+      syncRangeVisual(trebleSlider);
+      syncRangeVisual(volumeSlider);
+
+      bassValLabel.textContent = `${tuning.bass > 0 ? '+' : ''}${tuning.bass} dB`;
+      clarityValLabel.textContent = `${tuning.clarity > 0 ? '+' : ''}${tuning.clarity} dB`;
+      trebleValLabel.textContent = `${tuning.treble > 0 ? '+' : ''}${tuning.treble} dB`;
+      bassSlider.setAttribute('aria-valuetext', bassValLabel.textContent);
+      claritySlider.setAttribute('aria-valuetext', clarityValLabel.textContent);
+      trebleSlider.setAttribute('aria-valuetext', trebleValLabel.textContent);
+      volumeSlider.setAttribute('aria-valuetext', `${volumePercent}%`);
+
+      compLabel.textContent = tuning.comp === 'night'
+        ? 'Night (12:1)'
+        : tuning.comp === 'cinema' ? 'Cinema (4:1)' : 'Off';
+
+      widthLabel.textContent = tuning.width === 'wide' ? 'Wide Cinema' : 'Normal';
+
+      for (const btn of compBtns) btn.classList.toggle('active', btn.dataset.comp === tuning.comp);
+      for (const btn of widthBtns) btn.classList.toggle('active', btn.dataset.width === (tuning.width || 'normal'));
+      for (const chip of presetsGrid.children) chip.classList.toggle('active', chip.dataset.presetId === tuning.id);
+    }
+
+    function applyDspParameters() {
+      if (!audioContext || !rumbleFilter) return;
+      const t = audioContext.currentTime;
+      const tau = 0.03;
+      rumbleFilter.frequency.setTargetAtTime(tuning.highpass || 30, t, tau);
+      bassShelf.gain.setTargetAtTime(tuning.bass || 0, t, tau);
+      mudCut.gain.setTargetAtTime(tuning.mudCut || 0, t, tau);
+      dialoguePeak.gain.setTargetAtTime(tuning.clarity || 0, t, tau);
+      trebleShelf.gain.setTargetAtTime(tuning.treble || 0, t, tau);
+
+      if (tuning.comp === 'night') {
+        compressor.threshold.setTargetAtTime(-32, t, tau);
+        compressor.knee.setTargetAtTime(24, t, tau);
+        compressor.ratio.setTargetAtTime(12, t, tau);
+        compressor.attack.setTargetAtTime(0.002, t, tau);
+        compressor.release.setTargetAtTime(0.28, t, tau);
+      } else if (tuning.comp === 'cinema') {
+        compressor.threshold.setTargetAtTime(-22, t, tau);
+        compressor.knee.setTargetAtTime(28, t, tau);
+        compressor.ratio.setTargetAtTime(4, t, tau);
+        compressor.attack.setTargetAtTime(0.003, t, tau);
+        compressor.release.setTargetAtTime(0.24, t, tau);
+      } else {
+        compressor.threshold.setTargetAtTime(0, t, tau);
+        compressor.knee.setTargetAtTime(0, t, tau);
+        compressor.ratio.setTargetAtTime(1, t, tau);
+      }
+
+      const wide = tuning.width === 'wide';
+      const direct = wide ? 1.18 : 1.0;
+      const cross = wide ? -0.18 : 0.0;
+      widthDirectGainL.gain.setTargetAtTime(direct, t, tau);
+      widthDirectGainR.gain.setTargetAtTime(direct, t, tau);
+      widthCrossGainL.gain.setTargetAtTime(cross, t, tau);
+      widthCrossGainR.gain.setTargetAtTime(cross, t, tau);
+      makeupGain.gain.setTargetAtTime(dbToGain(tuning.makeupDb || 0), t, tau);
+    }
+
+    function saveAndSyncTuning(pulsePreset) {
+      try { localStorage.setItem(TUNING_STORAGE_KEY, JSON.stringify(tuning)); } catch (_) {}
+      renderTuningUI();
+      applyDspParameters();
+      notifyListenerState();
+      if (pulsePreset) speakOrb(`Tuned: ${pulsePreset}`, pulsePreset);
+    }
+
+    for (const preset of PRESETS) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'preset-chip';
+      chip.dataset.presetId = preset.id;
+      chip.innerHTML = `<div class="preset-name">${preset.id}</div><div class="preset-desc">${preset.desc}</div>`;
+      chip.onclick = () => {
+        tuning = { ...preset };
+        saveAndSyncTuning(preset.id);
+        showToast(`Tuning: ${preset.id}`);
+      };
+      presetsGrid.append(chip);
+    }
+
+    bassSlider.oninput = () => { tuning.id = 'Custom'; tuning.bass = Number(bassSlider.value); saveAndSyncTuning(); };
+    claritySlider.oninput = () => { tuning.id = 'Custom'; tuning.clarity = Number(claritySlider.value); saveAndSyncTuning(); };
+    trebleSlider.oninput = () => { tuning.id = 'Custom'; tuning.treble = Number(trebleSlider.value); saveAndSyncTuning(); };
+    for (const btn of compBtns) {
+      btn.onclick = () => {
+        tuning.id = 'Custom';
+        tuning.comp = btn.dataset.comp;
+        tuning.makeupDb = tuning.comp === 'night' ? 4.0 : tuning.comp === 'cinema' ? 1.5 : 0;
+        saveAndSyncTuning();
+      };
+    }
+    for (const btn of widthBtns) {
+      btn.onclick = () => { tuning.id = 'Custom'; tuning.width = btn.dataset.width; saveAndSyncTuning(); };
+    }
+
+    renderTuningUI();
+
+    function setStatus(s) { statusEl.textContent = s; }
+
+    function applyGain() {
+      if (!masterGain || !audioContext) return;
+      const target = (isClientMuted || isHostMuted) ? 0 : (volumePercent / 100);
+      masterGain.gain.setTargetAtTime(target, audioContext.currentTime, 0.015);
+    }
+
+    function syncNativeBackgroundState() {
+      const connected = Boolean(socket?.connected);
+      const streaming = Boolean(connected && isSharing && !isHostMuted);
+      try {
+        if (window.SoundBeamBridge && typeof window.SoundBeamBridge.onStreamState === 'function') {
+          window.SoundBeamBridge.onStreamState(connected, streaming, hostName || 'Host');
+        }
+      } catch (_) {}
+
+      if ('mediaSession' in navigator) {
+        try {
+          if (connected && typeof MediaMetadata === 'function') {
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: streaming ? 'SoundBeam Live Audio' : 'SoundBeam Paired',
+              artist: hostName || 'Host Machine',
+              album: tuning.id || 'Balanced',
+            });
+          }
+          navigator.mediaSession.playbackState = streaming ? 'playing' : connected ? 'paused' : 'none';
+        } catch (_) {}
+      }
+    }
+
+    let keepAliveStarted = false;
+    function startSilentKeepAlive() {
+      const el = document.getElementById('keepAliveAudio');
+      if (!el || keepAliveStarted) return;
+      try {
+        if (!el.src) {
+          const numSamples = 2000;
+          const buf = new ArrayBuffer(44 + numSamples * 2);
+          const v = new DataView(buf);
+          const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+          writeStr(0, 'RIFF');
+          v.setUint32(4, 36 + numSamples * 2, true);
+          writeStr(8, 'WAVEfmt ');
+          v.setUint32(16, 16, true);
+          v.setUint16(20, 1, true);
+          v.setUint16(22, 1, true);
+          v.setUint32(24, 8000, true);
+          v.setUint32(28, 16000, true);
+          v.setUint16(32, 2, true);
+          v.setUint16(34, 16, true);
+          writeStr(36, 'data');
+          v.setUint32(40, numSamples * 2, true);
+          const blob = new Blob([buf], { type: 'audio/wav' });
+          el.src = URL.createObjectURL(blob);
+          el.volume = 0.001;
+        }
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => { keepAliveStarted = true; }).catch(() => {});
+        } else {
+          keepAliveStarted = true;
+        }
+      } catch (_) {}
+    }
+
+    function stopSilentKeepAlive() {
+      const el = document.getElementById('keepAliveAudio');
+      if (!el) return;
+      try { el.pause(); } catch (_) {}
+      keepAliveStarted = false;
+    }
+
+    function updateBadges() {
+      hostBadgeEl.classList.remove('live', 'host-ready', 'warn');
+      hostBadgeDotEl.classList.remove('live', 'ready');
+      const livePlaying = Boolean(receivedAudio && isSharing && audioContext?.state === 'running' && !isHostMuted && !isClientMuted);
+      statusCardEl.classList.toggle('is-live', livePlaying);
+      document.body.classList.toggle('is-live', livePlaying);
+      laptopNodeEl.classList.toggle('active', Boolean(socket?.connected && isHostPresent));
+      laptopNameEl.textContent = isHostPresent ? hostName : 'Searching…';
+      hostMutedBannerEl.hidden = !isHostMuted;
+      btnRequestShare.hidden = !(socket?.connected && isHostPresent && !isSharing);
+      btnPingLaptop.disabled = !(socket?.connected && isHostPresent);
+
+      if (!socket?.connected) {
+        hostBadgeEl.classList.add('warn');
+        hostBadgeTextEl.textContent = 'Not connected';
+      } else if (isHostMuted) {
+        hostBadgeEl.classList.add('warn');
+        hostBadgeTextEl.textContent = 'Muted by Host';
+      } else if (isSharing) {
+        hostBadgeEl.classList.add('live');
+        hostBadgeDotEl.classList.add('live');
+        hostBadgeTextEl.textContent = 'Streaming Live';
+      } else if (isHostPresent) {
+        hostBadgeEl.classList.add('host-ready');
+        hostBadgeDotEl.classList.add('ready');
+        hostBadgeTextEl.textContent = 'Paired & Linked';
+      } else {
+        hostBadgeEl.classList.add('warn');
+        hostBadgeTextEl.textContent = 'Waiting for Host';
+      }
+      if (!talkTimer) refreshOrbState();
+      syncNativeBackgroundState();
+    }
+
+    function notifyListenerState() {
+      if (!socket?.connected) return;
+      socket.emit('listener-state', {
+        audioEnabled: audioContext?.state === 'running',
+        volume: volumePercent,
+        muted: isClientMuted,
+        soundPreset: tuning.id || 'Custom',
+      });
+    }
+
+    function updateIdleJoinStatus() {
+      const audioReady = audioContext?.state === 'running';
+      if (isSharing) {
+        setStatus(audioReady
+          ? 'Receiving live audio stream…'
+          : 'Host is sharing. Tap Enable Audio to listen.');
+      } else if (isHostPresent) {
+        setStatus(audioReady
+          ? `Paired with ${hostName}. Audio ready — waiting for stream.`
+          : `Paired with ${hostName}. Tap Enable Audio so sound starts instantly.`);
+      } else {
+        setStatus('Joined. Waiting for the host to connect…');
+      }
+      updateBadges();
+    }
+
+    async function setupWorkletIfSupported(ctx) {
+      if (!ctx.audioWorklet || useWorklet || workletNode) return;
+      try {
+        const processorCode = `
+          class PcmRingProcessor extends AudioWorkletProcessor {
+            constructor() {
+              super();
+              this.cap = 24000;
+              this.left = new Float32Array(this.cap);
+              this.right = new Float32Array(this.cap);
+              this.r = 0;
+              this.w = 0;
+              this.count = 0;
+              this.primed = false;
+              this.port.onmessage = (e) => {
+                const { l, r } = e.data;
+                const n = l.length;
+                if (this.count + n > 4096) {
+                  const drop = (this.count + n) - 1440;
+                  if (drop > 0 && drop <= this.count) {
+                    this.r = (this.r + drop) % this.cap;
+                    this.count -= drop;
+                  }
+                }
+                for (let i = 0; i < n; i++) {
+                  this.left[this.w] = l[i];
+                  this.right[this.w] = r[i];
+                  this.w = (this.w + 1) % this.cap;
+                }
+                this.count = Math.min(this.cap, this.count + n);
+                if (!this.primed && this.count >= 960) this.primed = true;
+              };
+            }
+            process(_inputs, outputs) {
+              const outL = outputs[0][0];
+              const outR = outputs[0][1];
+              const len = outL.length;
+              if (!this.primed || this.count < len) {
+                if (this.count < len) this.primed = false;
+                outL.fill(0);
+                outR.fill(0);
+                return true;
+              }
+              for (let i = 0; i < len; i++) {
+                outL[i] = this.left[this.r];
+                outR[i] = this.right[this.r];
+                this.r = (this.r + 1) % this.cap;
+              }
+              this.count -= len;
+              return true;
+            }
+          }
+          registerProcessor('pcm-ring-processor', PcmRingProcessor);
+        `;
+        const blob = new Blob([processorCode], { type: 'application/javascript' });
+        const url = URL.createObjectURL(blob);
+        await ctx.audioWorklet.addModule(url);
+        URL.revokeObjectURL(url);
+        workletNode = new AudioWorkletNode(ctx, 'pcm-ring-processor', {
+          numberOfInputs: 0,
+          numberOfOutputs: 1,
+          outputChannelCount: [2],
+        });
+        workletNode.connect(dspInputNode);
+        useWorklet = true;
+        latencyPillEl.textContent = '~20 ms worklet';
+      } catch (_) {
+        useWorklet = false;
+      }
+    }
+
+    function ensureAudioGraph() {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+      if (!audioContext) {
+        try {
+          audioContext = new AudioContextClass({ latencyHint: 'interactive', sampleRate: 48000 });
+        } catch (_) {
+          audioContext = new AudioContextClass({ latencyHint: 'interactive' });
+        }
+
+        dspInputNode = audioContext.createGain();
+        rumbleFilter = audioContext.createBiquadFilter();
+        rumbleFilter.type = 'highpass';
+
+        bassShelf = audioContext.createBiquadFilter();
+        bassShelf.type = 'lowshelf';
+        bassShelf.frequency.value = 90;
+
+        mudCut = audioContext.createBiquadFilter();
+        mudCut.type = 'peaking';
+        mudCut.frequency.value = 250;
+        mudCut.Q.value = 1.0;
+
+        dialoguePeak = audioContext.createBiquadFilter();
+        dialoguePeak.type = 'peaking';
+        dialoguePeak.frequency.value = 2500;
+        dialoguePeak.Q.value = 1.2;
+
+        trebleShelf = audioContext.createBiquadFilter();
+        trebleShelf.type = 'highshelf';
+        trebleShelf.frequency.value = 8000;
+
+        compressor = audioContext.createDynamicsCompressor();
+        makeupGain = audioContext.createGain();
+
+        const splitter = audioContext.createChannelSplitter(2);
+        const merger = audioContext.createChannelMerger(2);
+        widthDirectGainL = audioContext.createGain();
+        widthDirectGainR = audioContext.createGain();
+        widthCrossGainL = audioContext.createGain();
+        widthCrossGainR = audioContext.createGain();
+
+        masterGain = audioContext.createGain();
+
+        dspInputNode
+          .connect(rumbleFilter)
+          .connect(bassShelf)
+          .connect(mudCut)
+          .connect(dialoguePeak)
+          .connect(trebleShelf)
+          .connect(compressor)
+          .connect(makeupGain)
+          .connect(splitter);
+
+        splitter.connect(widthDirectGainL, 0);
+        splitter.connect(widthCrossGainL, 1);
+        splitter.connect(widthDirectGainR, 1);
+        splitter.connect(widthCrossGainR, 0);
+
+        widthDirectGainL.connect(merger, 0, 0);
+        widthCrossGainL.connect(merger, 0, 0);
+        widthDirectGainR.connect(merger, 0, 1);
+        widthCrossGainR.connect(merger, 0, 1);
+
+        merger.connect(masterGain).connect(audioContext.destination);
+
+        applyDspParameters();
+        applyGain();
+        setupWorkletIfSupported(audioContext);
+      }
+      return audioContext;
+    }
+
+    function playSoftChime() {
+      if (!audioContext || audioContext.state !== 'running') return;
+      try {
+        const osc = audioContext.createOscillator();
+        const env = audioContext.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, audioContext.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, audioContext.currentTime + 0.14);
+        env.gain.setValueAtTime(0.12, audioContext.currentTime);
+        env.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.24);
+        osc.connect(env);
+        env.connect(audioContext.destination);
+        osc.start();
+        osc.stop(audioContext.currentTime + 0.25);
+      } catch (_) {}
+    }
+
+    async function enableAudio({ silentStatus = false } = {}) {
+      const ctx = ensureAudioGraph();
+      if (!ctx) {
+        setStatus('This browser does not support Web Audio playback.');
+        return false;
+      }
+
+      try {
+        if (ctx.state !== 'running') await ctx.resume();
+        applyDspParameters();
+        applyGain();
+        const running = ctx.state === 'running';
+        if (running) startSilentKeepAlive();
+        btnEnableAudio.disabled = running;
+        btnEnableAudio.textContent = running ? 'Audio Enabled ✓' : 'Enable Audio';
+        notifyListenerState();
+        if (!silentStatus) {
+          if (!running) setStatus('Tap Enable Audio to allow playback.');
+          else if (socket?.connected) updateIdleJoinStatus();
+          else setStatus('Audio enabled. Tap Join to connect.');
+        }
+        return running;
+      } catch (error) {
+        console.error(error);
+        btnEnableAudio.disabled = false;
+        btnEnableAudio.textContent = 'Enable Audio';
+        if (!silentStatus) setStatus('Could not enable audio: ' + error.message);
+        return false;
+      }
+    }
+
+    async function playAudioChunk(packet) {
+      const ctx = ensureAudioGraph();
+      if (ctx && ctx.state === 'suspended' && !resumeAttempted) {
+        resumeAttempted = true;
+        try {
+          await ctx.resume();
+          applyDspParameters();
+          applyGain();
+          const running = ctx.state === 'running';
+          if (running) startSilentKeepAlive();
+          btnEnableAudio.disabled = running;
+          btnEnableAudio.textContent = running ? 'Audio Enabled ✓' : 'Enable Audio';
+          notifyListenerState();
+        } catch (_) {}
+      }
+      if (!ctx || ctx.state !== 'running') {
+        btnEnableAudio.disabled = false;
+        btnEnableAudio.textContent = 'Enable Audio';
+        setStatus('Audio stream active — tap Enable Audio to hear playback.');
+        updateBadges();
+        return;
+      }
+
+      let bytes;
+      if (packet instanceof ArrayBuffer) bytes = new Uint8Array(packet);
+      else if (ArrayBuffer.isView(packet)) bytes = new Uint8Array(packet.buffer, packet.byteOffset, packet.byteLength);
+      else if (packet instanceof Blob) bytes = new Uint8Array(await packet.arrayBuffer());
+      else return;
+
+      const frameBytes = 4;
+      if (bytes.byteLength === 0 || bytes.byteLength % frameBytes !== 0) return;
+
+      const frameCount = bytes.byteLength / frameBytes;
+      if (!receivedAudio) {
+        receivedAudio = true;
+        setStatus(`Streaming live audio from ${hostName}.`);
+        updateBadges();
+      }
+
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+      if (useWorklet && workletNode) {
+        const l = new Float32Array(frameCount);
+        const r = new Float32Array(frameCount);
+        for (let frame = 0; frame < frameCount; frame++) {
+          l[frame] = view.getInt16(frame * frameBytes, true) / 32768;
+          r[frame] = view.getInt16(frame * frameBytes + 2, true) / 32768;
+        }
+        workletNode.port.postMessage({ l, r }, [l.buffer, r.buffer]);
+        return;
+      }
+
+      const audioBuffer = ctx.createBuffer(2, frameCount, 48000);
+      const left = audioBuffer.getChannelData(0);
+      const right = audioBuffer.getChannelData(1);
+      for (let frame = 0; frame < frameCount; frame++) {
+        left[frame] = view.getInt16(frame * frameBytes, true) / 32768;
+        right[frame] = view.getInt16(frame * frameBytes + 2, true) / 32768;
+      }
+
+      const now = ctx.currentTime;
+      if (nextPlaybackTime < now - 0.006 || nextPlaybackTime > now + 0.14) nextPlaybackTime = now + 0.022;
+      else if (nextPlaybackTime < now) nextPlaybackTime = now;
+      const source = ctx.createBufferSource();
+      source.buffer = audioBuffer;
+      source.connect(dspInputNode);
+      source.start(nextPlaybackTime);
+      nextPlaybackTime += audioBuffer.duration;
+
+      const ts = performance.now();
+      if (ts - lastLatencyUpdate > 500) {
+        lastLatencyUpdate = ts;
+        const bufMs = Math.max(10, Math.round((nextPlaybackTime - now) * 1000));
+        latencyPillEl.textContent = `~${bufMs} ms`;
+      }
+    }
+
+    btnEnableAudio.onclick = () => {
+      resumeAttempted = false;
+      enableAudio();
+    };
+
+    volumeSlider.oninput = () => {
+      volumePercent = Number(volumeSlider.value);
+      volumeLabel.textContent = `${volumePercent}%`;
+      syncRangeVisual(volumeSlider);
+      volumeSlider.setAttribute('aria-valuetext', `${volumePercent}%`);
+      if (volumePercent > 0 && isClientMuted) {
+        isClientMuted = false;
+        btnMute.textContent = 'Mute';
+      }
+      applyGain();
+      notifyListenerState();
+      updateBadges();
+    };
+
+    btnMute.onclick = () => {
+      isClientMuted = !isClientMuted;
+      btnMute.textContent = isClientMuted ? 'Unmute' : 'Mute';
+      applyGain();
+      notifyListenerState();
+      updateBadges();
+    };
+
+    btnPingLaptop.onclick = () => {
+      if (!socket?.connected) return;
+      socket.emit('listener-ping', { kind: 'ping' });
+      speakOrb(`Waving at ${hostName}…`, 'ping-out');
+      showToast(`Pinged ${hostName}`);
+    };
+
+    btnRequestShare.onclick = () => {
+      if (!socket?.connected) return;
+      socket.emit('listener-ping', { kind: 'request-share' });
+      speakOrb(`Asking ${hostName} to share…`, 'request');
+      showToast(`Asked ${hostName} to start sharing`);
+    };
+
+    btnJoin.onclick = () => {
+      disconnectNotice = '';
+      const url = serverUrlEl.value.trim();
+      if (!url) return alert('Enter server URL or scan the host orb');
+
+      enableAudio({ silentStatus: true });
+      listenerOrb.setState('pairing');
+      orbConversationPillEl.textContent = 'Pairing with host…';
+
+      if (socket) socket.disconnect();
+      socket = io(url, { transports: ['websocket', 'polling'] });
+
+      socket.on('connect', () => {
+        setStatus('Connected. Completing OOB handshake…');
+        socket.emit('join', {
+          role: 'listener',
+          deviceName: deviceInfo.deviceName,
+          clientType: deviceInfo.clientType,
+          audioEnabled: audioContext?.state === 'running',
+          volume: volumePercent,
+          muted: isClientMuted,
+          soundPreset: tuning.id || 'Custom',
+          oobToken: reconnectToken ? undefined : activeOobToken || undefined,
+          reconnectToken: reconnectToken || undefined,
+          pairingMethod: activePairingMethod,
+        });
+        btnJoin.disabled = true;
+        btnLeave.disabled = false;
+        updateBadges();
+      });
+
+      socket.on('connect_error', (err) => {
+        setStatus('Connection error: ' + err.message);
+        updateBadges();
+      });
+
+      socket.on('disconnect', () => {
+        stopSilentKeepAlive();
+        isHostPresent = false;
+        isSharing = false;
+        receivedAudio = false;
+        nextPlaybackTime = 0;
+        vuLeftEl.style.width = '0%';
+        vuRightEl.style.width = '0%';
+        listenerOrb.setAudioLevel(0, 0);
+        setStatus(disconnectNotice || 'Disconnected');
+        btnJoin.disabled = false;
+        btnLeave.disabled = true;
+        updateBadges();
+      });
+
+      socket.on('reconnect.failed', () => {
+        reconnectToken = '';
+        if (reconnectStorageKey) localStorage.removeItem(reconnectStorageKey);
+        activeOobToken = '';
+        activePairingMethod = 'Direct LAN';
+        disconnectNotice = 'This link expired. Scan a new Orb to pair again.';
+        setStatus(disconnectNotice);
+        speakOrb('Pairing expired', 'ping-in');
+      });
+
+      socket.on('host-disconnect', () => {
+        reconnectToken = '';
+        if (reconnectStorageKey) localStorage.removeItem(reconnectStorageKey);
+        activeOobToken = '';
+        activePairingMethod = 'Direct LAN';
+        disconnectNotice = 'Disconnected by the desktop. Scan a new Orb to reconnect.';
+        setStatus(disconnectNotice);
+        showToast('Desktop removed this device');
+      });
+
+      socket.on('joined', ({ hostPresent, hostName: serverHostName, sharing, listenerCount, hostMuted, oobVerified, reconnectToken: serverReconnectToken, reconnected }) => {
+        isHostPresent = Boolean(hostPresent);
+        if (serverHostName) hostName = serverHostName;
+        isSharing = Boolean(sharing);
+        isHostMuted = Boolean(hostMuted);
+        oobVerifiedPill.hidden = !oobVerified;
+        if (serverReconnectToken) {
+          reconnectToken = serverReconnectToken;
+          if (reconnectStorageKey) localStorage.setItem(reconnectStorageKey, reconnectToken);
+        }
+        applyGain();
+        if (typeof listenerCount === 'number') {
+          listenersPillEl.textContent = `${listenerCount} online`;
+        }
+        if (isHostPresent) {
+          speakOrb(oobVerified ? `Orb OOB Paired ✓` : `Paired with ${hostName} ✓`, 'handshake');
+        }
+        if (reconnected) showToast('Connection restored');
+        updateIdleJoinStatus();
+        notifyListenerState();
+      });
+
+      socket.on('listener-count', (count) => {
+        listenersPillEl.textContent = `${count} online`;
+      });
+
+      socket.on('host-status', ({ hostPresent, hostName: serverHostName, sharing }) => {
+        const becamePresent = !isHostPresent && Boolean(hostPresent);
+        isHostPresent = Boolean(hostPresent);
+        if (serverHostName) hostName = serverHostName;
+        isSharing = Boolean(sharing);
+        if (becamePresent) speakOrb(`Paired with ${hostName} ✓`, 'handshake');
+        if (!receivedAudio) updateIdleJoinStatus();
+        else updateBadges();
+      });
+
+      socket.on('host-ping', ({ hostName: fromHost }) => {
+        statusCardEl.classList.remove('is-pinged');
+        void statusCardEl.offsetWidth;
+        statusCardEl.classList.add('is-pinged');
+        playSoftChime();
+        speakOrb(`${fromHost || hostName} is calling 👋`, 'ping-in');
+        showToast(`${fromHost || hostName} pinged this device!`);
+      });
+
+      socket.on('host-mute', ({ muted }) => {
+        isHostMuted = Boolean(muted);
+        applyGain();
+        updateBadges();
+        showToast(isHostMuted ? 'Muted by host' : 'Unmuted by host');
+      });
+
+      socket.on('audio-level', ({ left, right }) => {
+        listenerOrb.setAudioLevel(left, right);
+        const lPct = Math.min(100, Math.round(Math.pow(left || 0, 0.55) * 100));
+        const rPct = Math.min(100, Math.round(Math.pow(right || 0, 0.55) * 100));
+        vuLeftEl.style.width = `${lPct}%`;
+        vuRightEl.style.width = `${rPct}%`;
+      });
+
+      socket.on('share-started', async () => {
+        isHostPresent = true;
+        isSharing = true;
+        receivedAudio = false;
+        nextPlaybackTime = 0;
+        resumeAttempted = false;
+        await enableAudio({ silentStatus: true });
+        speakOrb('Audio beam started', 'handshake');
+        setStatus(audioContext?.state === 'running'
+          ? `Streaming system audio from ${hostName}.`
+          : 'Host is sharing. Tap Enable Audio to listen.');
+        updateBadges();
+      });
+
+      socket.on('share-stopped', () => {
+        isSharing = false;
+        nextPlaybackTime = 0;
+        receivedAudio = false;
+        vuLeftEl.style.width = '0%';
+        vuRightEl.style.width = '0%';
+        listenerOrb.setAudioLevel(0, 0);
+        setStatus('Host stopped sharing.');
+        updateBadges();
+      });
+
+      socket.on('share-error', ({ message }) => {
+        setStatus('Host audio error: ' + message);
+      });
+
+      socket.on('audio-chunk', (packet) => {
+        playAudioChunk(packet).catch((error) => {
+          console.error(error);
+          setStatus('Audio playback error: ' + error.message);
+        });
+      });
+    };
+
+    btnLeave.onclick = () => {
+      disconnectNotice = '';
+      stopSilentKeepAlive();
+      if (socket) { try { socket.disconnect(); } catch (_) {} }
+      socket = null;
+      reconnectToken = '';
+      if (reconnectStorageKey) localStorage.removeItem(reconnectStorageKey);
+      activeOobToken = '';
+      activePairingMethod = 'Direct LAN';
+      isHostPresent = false;
+      isSharing = false;
+      receivedAudio = false;
+      nextPlaybackTime = 0;
+      vuLeftEl.style.width = '0%';
+      vuRightEl.style.width = '0%';
+      listenerOrb.setAudioLevel(0, 0);
+      btnJoin.disabled = false;
+      btnLeave.disabled = true;
+      setStatus('Idle');
+      updateBadges();
+    };
+
+    updateBadges();
+    if (query.get('autoJoin') === '1' && serverFromLink) {
+      btnJoin.click();
+    }
+  </script>
+</body>
+</html>

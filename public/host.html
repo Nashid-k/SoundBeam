@@ -1,0 +1,1804 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoundBeam — Liquid Glass Studio</title>
+  <link rel="icon" href="/icon.png" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #04060d;
+      --glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.095), rgba(255, 255, 255, 0.022));
+      --glass-strong: linear-gradient(160deg, rgba(24, 32, 56, 0.88), rgba(10, 14, 26, 0.94));
+      --glass-border: rgba(255, 255, 255, 0.15);
+      --glass-highlight: rgba(255, 255, 255, 0.28);
+      --text: #f8fafc;
+      --muted: rgba(226, 232, 240, 0.68);
+      --accent: #7c5cff;
+      --cyan: #38bdf8;
+      --live: #22c55e;
+      --warn: #f59e0b;
+      --danger: #fb7185;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --spring-physics: linear(
+        0, 0.009 1.1%, 0.038 2.3%, 0.145 4.9%, 0.692 12.6%,
+        0.968 17.8%, 1.078 21%, 1.124 23.6%, 1.132 25.9%,
+        1.116 28.4%, 1.031 35.8%, 0.992 41.3%, 0.98 46.2%,
+        0.985 52%, 1.003 63.1%, 1.001 79.4%, 1
+      );
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 26px 20px 108px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, system-ui, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 16% 10%, rgba(124, 92, 255, 0.26), transparent 34rem),
+        radial-gradient(circle at 86% 14%, rgba(56, 189, 248, 0.18), transparent 30rem),
+        radial-gradient(circle at 52% 94%, rgba(34, 197, 94, 0.12), transparent 32rem),
+        var(--bg);
+      overflow-x: hidden;
+      transition: background 500ms var(--ease-out);
+    }
+
+    body.is-sharing {
+      background:
+        radial-gradient(circle at 16% 10%, rgba(34, 197, 94, 0.24), transparent 36rem),
+        radial-gradient(circle at 84% 18%, rgba(56, 189, 248, 0.22), transparent 32rem),
+        radial-gradient(circle at 50% 92%, rgba(124, 92, 255, 0.16), transparent 32rem),
+        var(--bg);
+    }
+
+    .app-shell {
+      width: min(1060px, 100%);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      animation: glassEnter 520ms var(--ease-out) both;
+    }
+
+    @keyframes glassEnter {
+      from { opacity: 0; transform: translateY(14px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes cardPop {
+      from { opacity: 0; transform: translateY(12px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.9); opacity: 0.9; }
+      75% { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+
+    @keyframes deviceFlash {
+      0% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), 0 0 0 0 rgba(56, 189, 248, 0.72); border-color: rgba(56, 189, 248, 0.9); }
+      65% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 0 0 14px rgba(56, 189, 248, 0); border-color: rgba(124, 92, 255, 0.65); }
+      100% { box-shadow: inset 0 1px 0 var(--glass-highlight); }
+    }
+
+    /* Liquid Glass Card with Top Specular Rim & Pointer-Reactive Refraction */
+    .glass-card {
+      position: relative;
+      overflow: hidden;
+      padding: 20px;
+      border-radius: 28px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        0 22px 54px rgba(0, 0, 0, 0.36);
+      backdrop-filter: blur(28px) saturate(185%);
+      -webkit-backdrop-filter: blur(28px) saturate(185%);
+      transition: border-color 260ms ease, box-shadow 260ms ease, transform 520ms var(--spring-physics);
+    }
+
+    .glass-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 12%;
+      right: 12%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+      pointer-events: none;
+    }
+
+    .glass-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.085), transparent 62%);
+      opacity: 0;
+      transition: opacity 280ms ease;
+      pointer-events: none;
+    }
+
+    .glass-card:hover::after { opacity: 1; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 12px 18px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(26px) saturate(185%);
+      -webkit-backdrop-filter: blur(26px) saturate(185%);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 10px 24px rgba(124, 92, 255, 0.35);
+      flex: 0 0 auto;
+    }
+
+    .brand-icon img { width: 100%; height: 100%; display: block; }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2.8vw, 1.6rem);
+      font-weight: 750;
+      letter-spacing: -0.03em;
+    }
+
+    .subtitle {
+      margin: 1px 0 0;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .glass-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 0.81rem;
+      font-weight: 650;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.075);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      color: var(--text);
+      transition: background 220ms ease, border-color 220ms ease, transform 420ms var(--spring-physics);
+    }
+
+    .glass-pill.live {
+      border-color: rgba(34, 197, 94, 0.55);
+      background: rgba(34, 197, 94, 0.18);
+      color: #dcfce7;
+    }
+
+    .glass-pill.accent {
+      border-color: rgba(124, 92, 255, 0.55);
+      background: rgba(124, 92, 255, 0.2);
+      color: #ede9fe;
+    }
+
+    .glass-pill.cyan {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(56, 189, 248, 0.18);
+      color: #e0f2fe;
+    }
+
+    .glass-pill.warn {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: rgba(245, 158, 11, 0.18);
+      color: #fef3c7;
+    }
+
+    .dot {
+      position: relative;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+      flex: 0 0 auto;
+    }
+
+    .dot.live { background: var(--live); }
+    .dot.live::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: var(--live);
+      animation: pulseRing 1.7s var(--ease-out) infinite;
+    }
+    .dot.ready { background: var(--cyan); }
+
+    /* Hero Optical Orb Stage */
+    .hero-card {
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      gap: 24px;
+      align-items: center;
+      padding: 24px;
+    }
+
+    .hero-card.is-sharing {
+      border-color: rgba(34, 197, 94, 0.45);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.3),
+        0 26px 70px rgba(34, 197, 94, 0.16);
+    }
+
+    .orb-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .orb-frame {
+      position: relative;
+      width: 264px;
+      height: 264px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.05), transparent 68%);
+      cursor: pointer;
+      transition: transform 500ms var(--spring-physics);
+    }
+
+    .orb-frame:hover { transform: scale(1.025); }
+    .orb-frame:active { transform: scale(0.975); }
+
+    .orb-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .orb-caption {
+      text-align: center;
+      font-size: 0.82rem;
+      font-weight: 650;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.06);
+      max-width: 100%;
+      transition: transform 420ms var(--spring-physics), background 220ms ease, border-color 220ms ease;
+    }
+
+    .orb-caption.talking {
+      transform: scale(1.04);
+      border-color: rgba(56, 189, 248, 0.65);
+      background: rgba(56, 189, 248, 0.2);
+    }
+
+    .hero-info {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .node-pair-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .mini-glass {
+      padding: 13px 15px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.048);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+      min-width: 0;
+    }
+
+    .mini-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .mini-value {
+      margin-top: 4px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .vu-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(0, 0, 0, 0.26);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .vu-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .vu-bar-bg {
+      flex: 1;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .vu-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e, #38bdf8, #a78bfa);
+      transition: width 65ms linear;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button {
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #fff;
+      background: linear-gradient(145deg, #8b6eff, #6346e8);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.38),
+        0 10px 26px rgba(124, 92, 255, 0.34);
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition:
+        transform 460ms var(--spring-physics),
+        box-shadow 220ms ease,
+        filter 180ms ease,
+        background 220ms ease;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.02);
+      filter: brightness(1.08);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.44),
+        0 14px 32px rgba(124, 92, 255, 0.44);
+    }
+
+    button:active:not(:disabled) { transform: scale(0.95); }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 3px;
+    }
+
+    button:disabled {
+      color: rgba(255, 255, 255, 0.36);
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.1);
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    button.secondary {
+      background: rgba(255, 255, 255, 0.085);
+      border-color: rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.15);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 8px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    button.ghost {
+      min-height: 36px;
+      padding: 6px 13px;
+      font-size: 0.82rem;
+      background: rgba(255, 255, 255, 0.055);
+      border-color: rgba(255, 255, 255, 0.13);
+      color: rgba(248, 250, 252, 0.88);
+      box-shadow: none;
+    }
+
+    button.danger {
+      background: linear-gradient(145deg, rgba(251, 113, 133, 0.34), rgba(225, 29, 72, 0.25));
+      border-color: rgba(251, 113, 133, 0.55);
+      color: #ffe4e6;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+
+    button.btn-sm {
+      min-height: 33px;
+      padding: 5px 12px;
+      font-size: 0.78rem;
+    }
+
+    button.pulse-cta:not(:disabled) {
+      animation: deviceFlash 1.2s ease-out 2;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.04rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: 18px;
+    }
+
+    input, select {
+      width: 100%;
+      margin-top: 8px;
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(4, 6, 13, 0.56);
+      color: var(--text);
+      outline: none;
+      font: inherit;
+      font-size: 0.9rem;
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    input:focus, select:focus {
+      border-color: rgba(56, 189, 248, 0.75);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+    }
+
+    .muted { color: var(--muted); font-size: 0.88rem; line-height: 1.5; }
+    .small { font-size: 0.8rem; }
+
+    #status {
+      font-weight: 700;
+      font-size: 1.08rem;
+      letter-spacing: -0.015em;
+    }
+
+    /* Connected Devices Cards */
+    .devices-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .device-item {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 13px 15px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.048);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      animation: cardPop 440ms var(--spring-physics) both;
+    }
+
+    .device-item.is-pinged {
+      animation: deviceFlash 1.1s ease-out 2;
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .device-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .device-meta {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .device-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: rgba(124, 92, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ddd6fe;
+      flex: 0 0 auto;
+    }
+
+    .device-name {
+      font-weight: 700;
+      font-size: 0.94rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .device-sub {
+      color: var(--muted);
+      font-size: 0.77rem;
+      margin-top: 2px;
+    }
+
+    .device-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .device-btns { display: flex; gap: 7px; }
+
+    .empty-devices {
+      text-align: center;
+      padding: 28px 14px;
+      border-radius: 18px;
+      border: 1px dashed rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--muted);
+    }
+
+    /* Optical Orb Pairing Card */
+    .optical-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .token-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 18px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .token-code {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: #bae6fd;
+      text-transform: uppercase;
+    }
+
+    .link-box {
+      display: inline-block;
+      margin-top: 6px;
+      color: #bae6fd;
+      font-size: 0.83rem;
+      overflow-wrap: anywhere;
+    }
+
+    /* Floating Right-Side Liquid Glass Pill */
+    .fab-apk {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 40;
+      min-height: 52px;
+      padding: 12px 20px;
+      border-radius: 999px;
+      background: linear-gradient(145deg, rgba(124, 92, 255, 0.9), rgba(56, 189, 248, 0.82));
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.48),
+        0 18px 44px rgba(80, 70, 220, 0.52);
+      backdrop-filter: blur(22px) saturate(185%);
+      -webkit-backdrop-filter: blur(22px) saturate(185%);
+    }
+
+    /* Native Top-Layer <dialog> with @starting-style spring entry & scroll containment */
+    dialog.glass-dialog {
+      margin: auto;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 30px;
+      width: min(640px, calc(100vw - 32px));
+      max-height: 92vh;
+      background: var(--glass-strong);
+      color: var(--text);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.3),
+        0 32px 90px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(28px) saturate(185%);
+      -webkit-backdrop-filter: blur(28px) saturate(185%);
+      opacity: 0;
+      transform: translateY(18px) scale(0.96);
+      transition:
+        opacity 240ms ease,
+        transform 480ms var(--spring-physics),
+        display 240ms,
+        overlay 240ms;
+      transition-behavior: allow-discrete;
+    }
+
+    dialog.glass-dialog[open] {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    @starting-style {
+      dialog.glass-dialog[open] {
+        opacity: 0;
+        transform: translateY(18px) scale(0.96);
+      }
+    }
+
+    dialog.glass-dialog:modal {
+      overscroll-behavior: contain;
+    }
+
+    dialog.glass-dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background: rgba(3, 5, 12, 0.74);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      opacity: 0;
+      transition: opacity 240ms ease, display 240ms, overlay 240ms;
+      transition-behavior: allow-discrete;
+    }
+
+    dialog.glass-dialog[open]::backdrop {
+      opacity: 1;
+    }
+
+    @starting-style {
+      dialog.glass-dialog[open]::backdrop {
+        opacity: 0;
+      }
+    }
+
+    .dialog-body {
+      padding: 26px;
+      overflow-y: auto;
+      max-height: 90vh;
+    }
+
+    .stepper {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .step-pip {
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .step-pip::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #7c5cff, #38bdf8, #22c55e);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 340ms var(--ease-out);
+    }
+
+    .step-pip.done::after,
+    .step-pip.active::after { transform: scaleX(1); }
+
+    .step-panel { animation: glassEnter 280ms var(--ease-out) both; }
+    .step-panel[hidden] { display: none; }
+
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 22px;
+      flex-wrap: wrap;
+    }
+
+    .spotlight-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 16px;
+      border-radius: 26px;
+      background: radial-gradient(circle at center, rgba(16, 22, 44, 0.92), rgba(2, 4, 10, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .spotlight-orb-wrap {
+      width: 320px;
+      height: 320px;
+      max-width: 78vw;
+      max-height: 78vw;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 26px;
+      transform: translateX(-50%) translateY(16px);
+      z-index: 80;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(18, 28, 56, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 14px 34px rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(20px);
+      color: #f8fafc;
+      font-size: 0.86rem;
+      font-weight: 650;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease, transform 420ms var(--spring-physics);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .glass-card, .topbar, dialog.glass-dialog {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: #0f1526;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01s !important;
+      }
+      .app-shell, .device-item, .step-panel, .dot.live::after {
+        animation: none !important;
+      }
+    }
+
+    @media (max-width: 840px) {
+      .hero-card { grid-template-columns: 1fr; text-align: center; }
+      .controls-row { justify-content: center; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .node-pair-grid { grid-template-columns: 1fr; text-align: left; }
+      .fab-apk { right: 16px; bottom: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon"><img src="/icon.png" alt="SoundBeam icon" /></div>
+        <div>
+          <h1>SoundBeam</h1>
+      <p class="subtitle">Your audio, on every device</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="hostPill" class="glass-pill">
+          <span id="hostDot" class="dot"></span>
+          <span id="hostPillText">Connecting…</span>
+        </span>
+        <span id="listenerBadge" class="glass-pill accent">
+          <span id="listenerCount">0</span> linked
+        </span>
+        <button id="btnOpenOnboarding" type="button" class="ghost">Help</button>
+      </div>
+    </header>
+
+    <!-- Hero Card with Temporal Chrominance Modulated Particle Orb -->
+    <section id="heroCard" class="glass-card hero-card">
+      <div class="orb-column">
+        <div id="heroOrbTrigger" class="orb-frame" title="Click to open large Orb Pairing Spotlight">
+          <canvas id="hostOrbCanvas" class="orb-canvas"></canvas>
+        </div>
+        <div id="orbConversationPill" class="orb-caption">Broadcasting invisible optical label…</div>
+      </div>
+
+      <div class="hero-info">
+        <div>
+          <div id="status">Connecting to local relay…</div>
+          <div class="muted small" style="margin-top: 4px;">
+            Add a device to create a one-time pairing Orb. Keep both devices on the same Wi-Fi.
+          </div>
+        </div>
+
+        <div class="node-pair-grid">
+          <div class="mini-glass">
+            <div class="mini-label">Host Machine</div>
+            <div id="hostNodeTitle" class="mini-value">Detecting…</div>
+          </div>
+          <div class="mini-glass">
+            <div class="mini-label">Paired Constellation</div>
+            <div id="phonesNodeTitle" class="mini-value">0 devices orbiting</div>
+          </div>
+        </div>
+
+        <div class="vu-wrap" aria-label="Live stereo audio level">
+          <div class="vu-row">
+            <span>L</span>
+            <div class="vu-bar-bg"><div id="vuLeft" class="vu-bar-fill"></div></div>
+          </div>
+          <div class="vu-row">
+            <span>R</span>
+            <div class="vu-bar-bg"><div id="vuRight" class="vu-bar-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="controls-row">
+          <button id="btnShare" type="button" disabled>Start Sharing (System Audio)</button>
+          <button id="btnStop" type="button" class="danger" disabled>Stop Sharing</button>
+          <button id="btnConnect" type="button" class="secondary">Reconnect</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="glass-card">
+      <div class="card-header">
+        <h2 class="card-title">Devices</h2>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button id="btnPingAll" type="button" class="ghost" hidden>Ping All</button>
+          <span id="liveDevicesCountPill" class="glass-pill">0 online</span>
+          <button id="btnAddDevice" type="button">+ Add Device</button>
+        </div>
+      </div>
+      <div id="devicesList" class="devices-list">
+        <div class="empty-devices">No devices connected yet.<br /><span class="small">Choose <strong>Add Device</strong> to create a temporary pairing Orb.</span></div>
+      </div>
+    </section>
+
+    <div hidden aria-hidden="true">
+      <input id="serverUrl" value="" />
+      <select id="lanAddressSelect" aria-label="Host network interface"></select>
+      <span id="portBadge"></span>
+      <span id="lanAddressHint"></span>
+    </div>
+  </div>
+
+  <!-- Floating Right-Side APK Pill -->
+  <button id="fabApkDownload" type="button" class="fab-apk" title="Download Android App APK">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="6" y="2" width="12" height="20" rx="2.5"></rect>
+      <path d="M12 18h.01"></path>
+      <path d="M12 7v6m0 0-2.5-2.5M12 13l2.5-2.5"></path>
+    </svg>
+    <span>Get Android App (APK)</span>
+  </button>
+
+  <!-- Native Top-Layer Optical Orb Spotlight Dialog -->
+  <dialog id="orbSpotlightModal" class="glass-dialog" closedby="any" aria-labelledby="spotlightTitle">
+    <div class="dialog-body">
+      <div class="card-header">
+        <div>
+          <h1 id="spotlightTitle" class="card-title" style="font-size: 1.3rem;">Scan This Particle Orb</h1>
+          <div id="pairingInstructions" class="muted small">Open SoundBeam on your phone and scan this temporary Orb. It expires in two minutes.</div>
+        </div>
+        <button id="btnCloseSpotlight" type="button" class="ghost">Close</button>
+      </div>
+
+      <div class="spotlight-stage">
+        <div class="spotlight-orb-wrap">
+          <canvas id="spotlightOrbCanvas" class="orb-canvas"></canvas>
+        </div>
+        <div id="spotlightLiveStatus" class="glass-pill cyan">
+          <span id="spotlightDot" class="dot ready"></span>
+          <span id="spotlightText">Broadcasting optical OOB payload at 60+ FPS…</span>
+        </div>
+        <button id="btnCancelPairing" type="button" class="ghost btn-sm">Cancel pairing</button>
+        <div class="controls-row" style="justify-content: center;">
+          <button id="btnToggle30fps" type="button" class="secondary btn-sm">30fps Camera Assist: Off</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Android installation QR. This is only a download link, never a pairing code. -->
+  <dialog id="apkModal" class="glass-dialog" closedby="any" aria-labelledby="apkModalTitle">
+    <div class="dialog-body">
+      <div class="card-header">
+        <h1 id="apkModalTitle" class="card-title" style="font-size: 1.28rem;">Get SoundBeam for Android</h1>
+        <button id="btnCloseApkModal" type="button" class="ghost">Close</button>
+      </div>
+      <p class="muted">Scan this QR with your phone’s camera to download the Android app. Orb scanning inside SoundBeam is reserved for pairing.</p>
+      <div id="apkUnavailable" class="empty-devices" hidden>A built APK is not available on this desktop yet.</div>
+      <div id="apkDownloadContent" style="display:grid;grid-template-columns: minmax(160px,220px) 1fr;gap:18px;align-items:center;margin-top:12px;">
+        <img id="apkDownloadQr" alt="QR code to download the SoundBeam Android app" width="220" height="220" style="width:100%;height:auto;border-radius:18px;background:white;padding:10px;" />
+        <div><div id="apkVersion" class="mini-label">Android app</div><a id="androidLink" class="link-box" target="_blank" rel="noopener noreferrer">Download APK</a><p id="apkDetails" class="muted small"></p><p id="androidError" class="muted small" style="color:#fecdd3;margin:6px 0 0" role="status"></p></div>
+      </div>
+      <div class="controls-row" style="margin-top: 16px;">
+        <button id="btnCopyApkLink" type="button">Copy APK Link</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Native Top-Layer 3-Step Optical Pairing Onboarding Dialog -->
+  <dialog id="onboardingModal" class="glass-dialog" closedby="any" aria-labelledby="onboardingTitle">
+    <div class="dialog-body">
+      <div class="card-header" style="margin-bottom: 10px;">
+        <span id="onboardingStepLabel" class="glass-pill accent">Step 1 of 3</span>
+        <button id="btnSkipOnboarding" type="button" class="ghost">Skip setup</button>
+      </div>
+
+      <div class="stepper" aria-hidden="true">
+        <div id="pip1" class="step-pip active"></div>
+        <div id="pip2" class="step-pip"></div>
+        <div id="pip3" class="step-pip"></div>
+      </div>
+
+      <div id="step1" class="step-panel">
+        <h1 id="onboardingTitle" style="margin: 0 0 8px; font-size: 1.45rem;">Welcome to SoundBeam</h1>
+        <p class="muted">Stream system audio from Windows or Linux to phones with ultra-low delay, personal movie sound tunings, and Apple-inspired optical orb pairing.</p>
+        <div class="mini-glass" style="margin-top: 14px;">
+          <div class="mini-label">Before pairing</div>
+          <div id="onboardNetworkSummary" style="font-size: 1.05rem; font-weight: 700; margin-top: 6px; color: #bae6fd;">Use the same Wi-Fi network.</div>
+          <div class="muted small" style="margin-top: 8px;">Keep your phone and desktop on the same Wi-Fi.</div>
+        </div>
+      </div>
+
+      <div id="step2" class="step-panel" hidden>
+        <h1 style="margin: 0 0 8px; font-size: 1.45rem;">Open Listener on Your Phone</h1>
+        <p class="muted">Install SoundBeam for Android, then use Scan Orb on the phone. The download QR is only for the app; pairing uses the animated Orb in this desktop app.</p>
+        <div class="mini-glass" style="margin-top: 14px;">
+          <div class="mini-label">Android APK Link</div>
+          <a id="onboardApkLink" class="link-box" target="_blank" rel="noopener noreferrer"></a>
+        </div>
+      </div>
+
+      <div id="step3" class="step-panel" hidden>
+        <h1 style="margin: 0 0 6px; font-size: 1.38rem;">Pair by Scanning the Particle Orb</h1>
+        <div class="muted small">Choose <strong>+ Add Device</strong> on the desktop to create a temporary pairing Orb, then scan it with the phone camera.</div>
+        <div class="mini-glass" style="margin-top:14px">The Orb disappears after the server confirms a successful connection. Connected devices stay in the Devices list.</div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btnOnboardBack" type="button" class="secondary" hidden>← Back</button>
+        <div style="flex: 1;"></div>
+        <button id="btnOnboardNext" type="button" autofocus>Continue →</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status">Ready</div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/optical-codec.js"></script>
+  <script src="/orb.js"></script>
+  <script>
+    const ONBOARDED_KEY = 'soundbeamHostOnboarded_v3';
+
+    // Pointer-reactive specular highlight across glass cards
+    for (const card of document.querySelectorAll('.glass-card')) {
+      card.addEventListener('pointermove', (e) => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+        card.style.setProperty('--my', `${e.clientY - r.top}px`);
+      });
+    }
+
+    // Fallback light-dismiss for browsers without native <dialog closedby="any">
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e, dialog) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+        let pressedOutside = false;
+        dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+        dialog.addEventListener('pointerup', (e) => {
+          if (pressedOutside && outside(e, dialog)) dialog.close();
+        });
+      }
+    }
+
+    const serverUrlEl = document.getElementById('serverUrl');
+    const btnConnect = document.getElementById('btnConnect');
+    const btnShare = document.getElementById('btnShare');
+    const btnStop = document.getElementById('btnStop');
+    const btnPingAll = document.getElementById('btnPingAll');
+    const statusEl = document.getElementById('status');
+    const listenerCountEl = document.getElementById('listenerCount');
+    const liveDevicesCountPill = document.getElementById('liveDevicesCountPill');
+    const devicesListEl = document.getElementById('devicesList');
+    const androidLinkEl = document.getElementById('androidLink');
+    const androidErrorEl = document.getElementById('androidError');
+    const apkDownloadQr = document.getElementById('apkDownloadQr');
+    const apkUnavailable = document.getElementById('apkUnavailable');
+    const apkDownloadContent = document.getElementById('apkDownloadContent');
+    const apkVersionEl = document.getElementById('apkVersion');
+    const apkDetailsEl = document.getElementById('apkDetails');
+    const lanAddressSelectEl = document.getElementById('lanAddressSelect');
+    const lanAddressHintEl = document.getElementById('lanAddressHint');
+    const portBadgeEl = document.getElementById('portBadge');
+    const heroCardEl = document.getElementById('heroCard');
+    const hostPillEl = document.getElementById('hostPill');
+    const hostDotEl = document.getElementById('hostDot');
+    const hostPillTextEl = document.getElementById('hostPillText');
+    const listenerBadgeEl = document.getElementById('listenerBadge');
+    const hostNodeTitleEl = document.getElementById('hostNodeTitle');
+    const phonesNodeTitleEl = document.getElementById('phonesNodeTitle');
+    const orbConversationPillEl = document.getElementById('orbConversationPill');
+    const vuLeftEl = document.getElementById('vuLeft');
+    const vuRightEl = document.getElementById('vuRight');
+
+    const fabApkDownload = document.getElementById('fabApkDownload');
+    const apkModal = document.getElementById('apkModal');
+    const btnCloseApkModal = document.getElementById('btnCloseApkModal');
+    const btnCopyApkLink = document.getElementById('btnCopyApkLink');
+
+    const orbSpotlightModal = document.getElementById('orbSpotlightModal');
+    const btnOpenSpotlight = document.getElementById('btnAddDevice');
+    const btnCancelPairing = document.getElementById('btnCancelPairing');
+    const heroOrbTrigger = document.getElementById('heroOrbTrigger');
+    const btnCloseSpotlight = document.getElementById('btnCloseSpotlight');
+    const btnToggle30fps = document.getElementById('btnToggle30fps');
+    const spotlightLiveStatus = document.getElementById('spotlightLiveStatus');
+    const spotlightDot = document.getElementById('spotlightDot');
+    const spotlightText = document.getElementById('spotlightText');
+    const pairingInstructions = document.getElementById('pairingInstructions');
+
+    const btnOpenOnboarding = document.getElementById('btnOpenOnboarding');
+    const onboardingModal = document.getElementById('onboardingModal');
+    const btnSkipOnboarding = document.getElementById('btnSkipOnboarding');
+    const btnOnboardBack = document.getElementById('btnOnboardBack');
+    const btnOnboardNext = document.getElementById('btnOnboardNext');
+    const onboardingStepLabel = document.getElementById('onboardingStepLabel');
+    const onboardApkLink = document.getElementById('onboardApkLink');
+    const toastEl = document.getElementById('toast');
+
+    const hostOrb = new SoundBeamOrb(document.getElementById('hostOrbCanvas'), {
+      initialState: 'waiting',
+      particleCount: 240,
+      opticalEnabled: false,
+      opticalStrength: 0.90,
+    });
+    const spotlightOrb = new SoundBeamOrb(document.getElementById('spotlightOrbCanvas'), {
+      initialState: 'pairing',
+      particleCount: 300,
+      opticalEnabled: false,
+      opticalStrength: 1.0,
+    });
+
+    let talkTimer = null;
+    let isSharing = false;
+    let latestListeners = [];
+    let activePairing = null;
+    let pairingExpiryTimer = null;
+    let compat30fps = false;
+
+    function speakOrb(message, pulseKind) {
+      if (pulseKind) {
+        hostOrb.pulse(pulseKind);
+        spotlightOrb.pulse(pulseKind);
+      }
+      orbConversationPillEl.textContent = message;
+      orbConversationPillEl.classList.add('talking');
+      clearTimeout(talkTimer);
+      talkTimer = setTimeout(() => {
+        orbConversationPillEl.classList.remove('talking');
+        refreshOrbRestingState();
+      }, 2800);
+    }
+
+    function refreshOrbRestingState() {
+      const count = latestListeners.length;
+      if (!socket?.connected) {
+        hostOrb.setState('disconnected');
+        orbConversationPillEl.textContent = 'Relay disconnected';
+      } else if (isSharing) {
+        hostOrb.setState('streaming');
+        orbConversationPillEl.textContent = count > 0
+          ? `Streaming live to ${count} device${count === 1 ? '' : 's'}`
+          : 'Streaming • ready for orb pairing';
+      } else if (count > 0) {
+        hostOrb.setState('linked');
+        orbConversationPillEl.textContent = `${count} device${count === 1 ? '' : 's'} linked • orb active`;
+      } else {
+        hostOrb.setState('waiting');
+        orbConversationPillEl.textContent = 'Orb optical label active — scan to pair';
+      }
+    }
+
+    if (!serverUrlEl.value) serverUrlEl.value = window.location.origin;
+    const initialServerUrl = serverUrlEl.value;
+    const activePort = window.location.port || (window.location.protocol === 'https:' ? '443' : '80');
+    portBadgeEl.textContent = `Port ${activePort}`;
+    if (activePort !== '3000') portBadgeEl.classList.add('warn');
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    async function startWebUpdateMonitor() {
+      let activeVersion = null;
+      const check = async () => {
+        try {
+          const response = await fetch('/api/web-version', { cache: 'no-store' });
+          if (!response.ok) return;
+          const { version } = await response.json();
+          if (!activeVersion) { activeVersion = version; return; }
+          if (version === activeVersion || document.getElementById('webUpdateBanner')) return;
+          const banner = document.createElement('button');
+          banner.id = 'webUpdateBanner';
+          banner.type = 'button';
+          banner.textContent = 'SoundBeam update ready · Reload';
+          banner.style.cssText = 'position:fixed;z-index:120;top:16px;left:50%;transform:translateX(-50%);padding:12px 18px;border:1px solid rgba(255,255,255,.28);border-radius:999px;color:#fff;background:#2865dd;box-shadow:0 12px 36px #0008;font:600 14px system-ui;cursor:pointer';
+          banner.onclick = () => window.location.reload();
+          document.body.append(banner);
+        } catch (_) {}
+      };
+      await check();
+      setInterval(check, 45000);
+    }
+    startWebUpdateMonitor();
+
+    async function copyText(text, label) {
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`${label} copied`);
+      } catch {
+        showToast('Could not copy automatically');
+      }
+    }
+
+    btnCopyApkLink.onclick = () => copyText(androidLinkEl.href, 'APK link');
+
+    function updateOpticalPairingPayload() {
+      hostOrb.setOpticalMatrix(null, { enabled: false });
+      if (!activePairing || activePairing.state !== 'displayed') {
+        spotlightOrb.setOpticalMatrix(null, { enabled: false });
+        return;
+      }
+      try {
+        const matrix = SoundBeamOptic.encodeToMatrix({ serverUrl: activePairing.serverUrl, oobToken: activePairing.token });
+        spotlightOrb.setOpticalMatrix(matrix, { enabled: true, strength: 1.0, compat30fps });
+        spotlightOrb.setState('pairing');
+        spotlightOrb.setVisualIdentity(activePairing.sessionId);
+        btnOpenSpotlight.textContent = 'Show Pairing Orb';
+        spotlightText.textContent = 'Ready to scan · expires in 2 minutes';
+        pairingInstructions.textContent = 'Scan this Orb with SoundBeam on the phone. It is unique to this pairing and expires in two minutes.';
+      } catch (error) {
+        activePairing.state = 'failed';
+        spotlightOrb.setOpticalMatrix(null, { enabled: false });
+        btnOpenSpotlight.textContent = '+ Add Device';
+        spotlightText.textContent = 'Pairing Orb unavailable';
+        showToast(error.message || 'Could not prepare pairing Orb');
+      }
+    }
+
+    serverUrlEl.addEventListener('input', () => {
+      lanAddressHintEl.textContent = '';
+      updateOpticalPairingPayload();
+    });
+
+    btnToggle30fps.onclick = () => {
+      compat30fps = !compat30fps;
+      btnToggle30fps.textContent = `30fps Camera Assist: ${compat30fps ? 'On' : 'Off'}`;
+      spotlightOrb.setOpticalOptions({ compat30fps });
+      updateOpticalPairingPayload();
+      showToast(compat30fps
+        ? 'Switched to 15 Hz chrominance assist for 30fps phone cameras'
+        : 'Restored 60+ FPS imperceptible temporal modulation');
+    };
+
+    function setLanHint(text) {
+      const port = window.location.port;
+      const portNote = port && port !== '3000'
+        ? ` (Active port is ${port} because port 3000 is in use.)`
+        : '';
+      lanAddressHintEl.textContent = text + portNote;
+    }
+
+    function useLanAddress(address) {
+      const serverUrl = new URL(initialServerUrl);
+      serverUrl.hostname = address;
+      serverUrlEl.value = serverUrl.origin;
+      setLanHint('Ready to create a private pairing session.');
+      lanAddressSelectEl.value = address;
+      updateOpticalPairingPayload();
+    }
+
+    async function loadPairingInfo() {
+      try {
+        const response = await fetch('/api/pairing-info');
+        if (!response.ok) throw new Error(`Pairing info lookup failed (${response.status}).`);
+        const info = await response.json();
+        if (info.hostName) {
+          const osTag = info.platform === 'win32' ? 'Windows' : info.platform === 'linux' ? 'Linux' : info.platform;
+          hostNodeTitleEl.textContent = `${info.hostName} (${osTag})`;
+        }
+
+        const initialUrl = new URL(initialServerUrl);
+        const addresses = info.addresses;
+        if (['localhost', '127.0.0.1', '[::1]'].includes(initialUrl.hostname) && serverUrlEl.value === initialServerUrl) {
+          if (!Array.isArray(addresses) || addresses.length === 0) {
+            setLanHint('No local network route was detected. Check that the desktop and phone are on the same Wi-Fi.');
+          } else {
+            lanAddressSelectEl.replaceChildren();
+            for (const { name, address } of addresses) {
+              const opt1 = document.createElement('option');
+              opt1.value = address;
+              opt1.textContent = `${address} (${name})`;
+              lanAddressSelectEl.append(opt1);
+
+            }
+            lanAddressSelectEl.hidden = addresses.length < 2;
+            lanAddressSelectEl.addEventListener('change', () => useLanAddress(lanAddressSelectEl.value));
+            useLanAddress(addresses[0].address);
+            setLanHint('Ready to create a private pairing session.');
+          }
+        } else {
+          setLanHint('Ready to create a private pairing session.');
+        }
+        updateOpticalPairingPayload();
+      } catch (error) {
+        console.warn('Could not fetch pairing info:', error);
+        setLanHint('Could not check local network readiness.');
+        updateOpticalPairingPayload();
+      }
+    }
+
+    loadPairingInfo();
+
+    function beginPairing() {
+      if (!socket?.connected) {
+        showToast('SoundBeam is reconnecting. Try again in a moment.');
+        return;
+      }
+      if (!orbSpotlightModal.open) orbSpotlightModal.showModal();
+      if (activePairing?.state === 'displayed') {
+        updateOpticalPairingPayload();
+        return;
+      }
+      spotlightOrb.setOpticalMatrix(null, { enabled: false });
+      spotlightText.textContent = 'Creating a secure pairing session…';
+      pairingInstructions.textContent = 'Preparing a unique Orb for this device.';
+      socket.emit('pairing.create', { serverUrl: serverUrlEl.value.trim() });
+    }
+
+    function cancelPairing() {
+      if (!activePairing || activePairing.state !== 'displayed') {
+        if (orbSpotlightModal.open) orbSpotlightModal.close();
+        return;
+      }
+      socket?.emit('pairing.cancel', { sessionId: activePairing.sessionId });
+    }
+
+    btnCancelPairing.onclick = cancelPairing;
+
+    let currentStep = 1;
+    function renderOnboardingStep() {
+      onboardingStepLabel.textContent = `Step ${currentStep} of 3`;
+      document.getElementById('step1').hidden = currentStep !== 1;
+      document.getElementById('step2').hidden = currentStep !== 2;
+      document.getElementById('step3').hidden = currentStep !== 3;
+      btnOnboardBack.hidden = currentStep === 1;
+      btnOnboardNext.textContent = currentStep === 3 ? 'Finish & Open Studio →' : 'Continue →';
+
+      for (let i = 1; i <= 3; i++) {
+        const pip = document.getElementById(`pip${i}`);
+        pip.classList.toggle('done', i < currentStep);
+        pip.classList.toggle('active', i === currentStep);
+      }
+    }
+
+    function openOnboarding(step = 1) {
+      currentStep = step;
+      renderOnboardingStep();
+      if (!onboardingModal.open) onboardingModal.showModal();
+    }
+
+    function finishOnboarding() {
+      localStorage.setItem(ONBOARDED_KEY, '1');
+      if (onboardingModal.open) onboardingModal.close();
+    }
+
+    btnOpenOnboarding.onclick = () => openOnboarding(1);
+    btnSkipOnboarding.onclick = finishOnboarding;
+    btnOnboardBack.onclick = () => { if (currentStep > 1) { currentStep -= 1; renderOnboardingStep(); } };
+    btnOnboardNext.onclick = () => {
+      if (currentStep < 3) { currentStep += 1; renderOnboardingStep(); }
+      else finishOnboarding();
+    };
+
+
+    function openSpotlight() { beginPairing(); }
+
+    btnOpenSpotlight.onclick = openSpotlight;
+    heroOrbTrigger.onclick = openSpotlight;
+    btnCloseSpotlight.onclick = () => orbSpotlightModal.close();
+
+    fabApkDownload.onclick = () => { if (!apkModal.open) apkModal.showModal(); };
+    btnCloseApkModal.onclick = () => apkModal.close();
+
+    async function loadApkInfo() {
+      try {
+        const response = await fetch('/api/download-info', { cache: 'no-store' });
+        if (!response.ok) throw new Error('APK information unavailable');
+        const info = await response.json();
+        apkUnavailable.hidden = Boolean(info.available);
+        apkDownloadContent.hidden = !info.available;
+        btnCopyApkLink.disabled = !info.available;
+        if (!info.available) {
+          androidErrorEl.textContent = 'Build the Android app before sharing its download link.';
+          return;
+        }
+        const downloadUrl = new URL(info.url, window.location.origin);
+        androidLinkEl.href = downloadUrl.href;
+        androidLinkEl.textContent = `Download ${info.fileName}`;
+        onboardApkLink.href = downloadUrl.href;
+        onboardApkLink.textContent = `Download SoundBeam ${info.versionName}`;
+        apkDownloadQr.src = `/api/download-qr.svg?v=${encodeURIComponent(info.versionCode)}`;
+        apkVersionEl.textContent = `Version ${info.versionName} · Android`;
+        apkDetailsEl.textContent = `${(info.sizeBytes / 1048576).toFixed(1)} MB · SHA-256 ${info.sha256.slice(0, 16)}…`;
+        androidErrorEl.textContent = 'Android may ask you to confirm installing apps from this source.';
+      } catch (_) {
+        apkUnavailable.hidden = false;
+        apkDownloadContent.hidden = true;
+        androidErrorEl.textContent = 'Could not check the Android APK.';
+      }
+    }
+    loadApkInfo();
+
+    function formatElapsed(joinedAt) {
+      const sec = Math.max(0, Math.floor((Date.now() - joinedAt) / 1000));
+      if (sec < 10) return 'Just paired';
+      if (sec < 60) return `${sec}s ago`;
+      return `${Math.floor(sec / 60)}m ago`;
+    }
+
+    let socket = null;
+    const pingedUntil = new Map();
+
+    function renderListeners(listeners = latestListeners) {
+      latestListeners = Array.isArray(listeners) ? listeners : [];
+      const count = latestListeners.length;
+      listenerCountEl.textContent = String(count);
+      liveDevicesCountPill.textContent = `${count} online`;
+      liveDevicesCountPill.classList.toggle('live', count > 0);
+      listenerBadgeEl.classList.toggle('live', count > 0);
+      btnPingAll.hidden = count === 0;
+      phonesNodeTitleEl.textContent = count === 0
+        ? '0 devices orbiting'
+        : count === 1
+          ? latestListeners[0].deviceName
+          : `${count} devices orbiting`;
+
+      hostOrb.setSatellites(latestListeners.map((d) => ({
+        ready: Boolean(d.audioEnabled && !d.muted && !d.hostMuted),
+        muted: Boolean(d.muted || d.hostMuted),
+      })));
+
+      if (!talkTimer) refreshOrbRestingState();
+
+      const pairedLabel = count > 0
+        ? `Paired with ${latestListeners[0].deviceName}${count > 1 ? ` +${count - 1}` : ''}`
+        : null;
+
+      spotlightLiveStatus.classList.toggle('live', count > 0);
+      spotlightDot.classList.toggle('live', count > 0);
+      spotlightText.textContent = pairedLabel || 'Broadcasting optical OOB payload at 60+ FPS…';
+      spotlightOrb.setState(count > 0 ? 'linked' : 'pairing');
+
+      if (count === 0) {
+        devicesListEl.innerHTML = `
+          <div class="empty-devices">
+            Waiting for devices to scan the orb…<br />
+            <span class="small">Open <strong>Scan Orb</strong> in the SoundBeam app and point at the swirling particle cloud.</span>
+          </div>`;
+        return;
+      }
+
+      const now = Date.now();
+      devicesListEl.replaceChildren();
+      for (const device of latestListeners) {
+        const row = document.createElement('div');
+        row.className = 'device-item';
+        if ((pingedUntil.get(device.id) || 0) > now) row.classList.add('is-pinged');
+
+        const top = document.createElement('div');
+        top.className = 'device-top';
+
+        const meta = document.createElement('div');
+        meta.className = 'device-meta';
+
+        const avatar = document.createElement('div');
+        avatar.className = 'device-avatar';
+        avatar.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M12 18h.01"></path></svg>';
+
+        const textWrap = document.createElement('div');
+        textWrap.style.minWidth = '0';
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'device-name';
+        nameEl.textContent = device.deviceName || 'Listener Device';
+
+        const subEl = document.createElement('div');
+        subEl.className = 'device-sub';
+        const authTag = device.oobVerified ? 'Orb OOB ✓' : (device.pairingMethod || 'LAN');
+        subEl.textContent = `${device.clientType || 'Browser'} • ${authTag} • ${formatElapsed(device.joinedAt || now)}`;
+
+        textWrap.append(nameEl, subEl);
+        meta.append(avatar, textWrap);
+
+        const statePill = document.createElement('span');
+        if (device.hostMuted) {
+          statePill.className = 'glass-pill small warn';
+          statePill.textContent = 'Muted by Host';
+        } else if (device.muted) {
+          statePill.className = 'glass-pill small warn';
+          statePill.textContent = 'Phone Muted';
+        } else if (device.audioEnabled) {
+          statePill.className = 'glass-pill small live';
+          statePill.textContent = `Playing • ${device.volume ?? 100}%`;
+        } else {
+          statePill.className = 'glass-pill small warn';
+          statePill.textContent = 'Tap Enable Audio';
+        }
+
+        top.append(meta, statePill);
+
+        const actions = document.createElement('div');
+        actions.className = 'device-actions';
+
+        const volHint = document.createElement('span');
+        volHint.className = 'muted small';
+        volHint.textContent = device.hostMuted
+          ? 'Audio paused for this device'
+          : `Tuning: ${device.soundPreset || 'Balanced'}`;
+
+        const btns = document.createElement('div');
+        btns.className = 'device-btns';
+
+        const pingBtn = document.createElement('button');
+        pingBtn.type = 'button';
+        pingBtn.className = 'secondary btn-sm';
+        pingBtn.textContent = 'Ping';
+        pingBtn.onclick = () => {
+          if (!socket?.connected) return;
+          socket.emit('ping-listener', { listenerId: device.id });
+          speakOrb(`Pinging ${device.deviceName}…`, 'ping-out');
+          showToast(`Pinged ${device.deviceName}`);
+        };
+
+        const muteBtn = document.createElement('button');
+        muteBtn.type = 'button';
+        muteBtn.className = device.hostMuted ? 'btn-sm' : 'secondary btn-sm';
+        muteBtn.textContent = device.hostMuted ? 'Unmute' : 'Mute';
+        muteBtn.onclick = () => {
+          if (!socket?.connected) return;
+          socket.emit('host-mute-listener', {
+            listenerId: device.id,
+            muted: !device.hostMuted,
+          });
+        };
+
+        const disconnectBtn = document.createElement('button');
+        disconnectBtn.type = 'button';
+        disconnectBtn.className = 'ghost btn-sm';
+        disconnectBtn.textContent = 'Remove';
+        disconnectBtn.setAttribute('aria-label', `Disconnect ${device.deviceName || 'device'}`);
+        disconnectBtn.onclick = () => {
+          if (!socket?.connected) return;
+          socket.emit('disconnect-listener', { listenerId: device.id });
+          showToast(`${device.deviceName || 'Device'} disconnected`);
+        };
+
+        btns.append(pingBtn, muteBtn, disconnectBtn);
+        actions.append(volHint, btns);
+        row.append(top, actions);
+        devicesListEl.append(row);
+      }
+    }
+
+    setInterval(() => {
+      if (latestListeners.length > 0) renderListeners(latestListeners);
+    }, 10000);
+
+    function setStatus(s) { statusEl.textContent = s; }
+
+    function setHostState(mode, pillText) {
+      hostPillEl.classList.remove('live', 'accent', 'warn', 'cyan');
+      hostDotEl.classList.remove('live', 'ready');
+      heroCardEl.classList.remove('is-sharing');
+      document.body.classList.remove('is-sharing');
+      isSharing = mode === 'sharing';
+      if (mode === 'sharing') {
+        hostPillEl.classList.add('live');
+        hostDotEl.classList.add('live');
+        heroCardEl.classList.add('is-sharing');
+        document.body.classList.add('is-sharing');
+      } else if (mode === 'connected') {
+        hostPillEl.classList.add('cyan');
+        hostDotEl.classList.add('ready');
+        vuLeftEl.style.width = '0%';
+        vuRightEl.style.width = '0%';
+        hostOrb.setAudioLevel(0, 0);
+      } else {
+        hostPillEl.classList.add('warn');
+        vuLeftEl.style.width = '0%';
+        vuRightEl.style.width = '0%';
+        hostOrb.setAudioLevel(0, 0);
+      }
+      hostPillTextEl.textContent = pillText;
+      refreshOrbRestingState();
+    }
+
+    function connectHost() {
+      if (socket) socket.disconnect();
+      setStatus('Connecting to local relay…');
+      setHostState('disconnected', 'Connecting…');
+      socket = io(window.location.origin, { transports: ['websocket', 'polling'] });
+
+      socket.on('connect', () => {
+        setStatus('Connected. Joining SoundBeam studio…');
+        btnConnect.textContent = 'Reconnect';
+        socket.emit('join', { role: 'host' });
+      });
+
+      socket.on('disconnect', () => {
+        setStatus('Disconnected from local relay');
+        setHostState('disconnected', 'Disconnected');
+        btnConnect.textContent = 'Connect';
+        btnShare.disabled = true;
+        btnStop.disabled = true;
+        if (activePairing?.state === 'displayed') {
+          activePairing.state = 'failed';
+          btnOpenSpotlight.textContent = '+ Add Device';
+          clearTimeout(pairingExpiryTimer);
+          spotlightOrb.dismiss();
+          spotlightText.textContent = 'Pairing paused';
+          pairingInstructions.textContent = 'The desktop connection was interrupted. Reconnect and create a new Orb.';
+        }
+      });
+
+      socket.on('joined', ({ sharing, listenerCount, listeners, hostName, platform }) => {
+        if (hostName) {
+          const osTag = platform === 'win32' ? 'Windows WASAPI' : platform === 'linux' ? 'Linux Audio' : platform;
+          hostNodeTitleEl.textContent = osTag ? `${hostName} • ${osTag}` : hostName;
+        }
+        if (sharing) {
+          setStatus('Streaming system audio live.');
+          setHostState('sharing', 'Streaming Live');
+        } else {
+          setStatus('Host ready — start sharing anytime.');
+          setHostState('connected', 'Host Ready');
+        }
+        if (Array.isArray(listeners)) {
+          renderListeners(listeners);
+        } else if (typeof listenerCount === 'number') {
+          listenerCountEl.textContent = String(listenerCount);
+        }
+        btnShare.disabled = Boolean(sharing);
+        btnStop.disabled = !sharing;
+      });
+
+      socket.on('pairing.created', (session) => {
+        if (activePairing?.state === 'displayed') socket.emit('pairing.cancel', { sessionId: activePairing.sessionId });
+        activePairing = { ...session, state: 'displayed' };
+        clearTimeout(pairingExpiryTimer);
+        updateOpticalPairingPayload();
+        spotlightOrb.setVisualIdentity(session.sessionId);
+        spotlightOrb.pulse('handshake');
+        showToast('New pairing Orb is ready');
+        pairingExpiryTimer = setTimeout(() => {
+          if (!activePairing || activePairing.sessionId !== session.sessionId || activePairing.state !== 'displayed') return;
+          activePairing.state = 'expired';
+          spotlightOrb.dismiss();
+          spotlightText.textContent = 'Pairing expired';
+          pairingInstructions.textContent = 'Create a new Orb to pair another device.';
+          btnOpenSpotlight.textContent = '+ Add Device';
+          showToast('Pairing session expired');
+        }, Math.max(0, session.expiresAt - Date.now()));
+      });
+
+      socket.on('pairing.completed', ({ sessionId, deviceName }) => {
+        if (!activePairing || activePairing.sessionId !== sessionId || activePairing.state !== 'displayed') return;
+        activePairing.state = 'completed';
+        clearTimeout(pairingExpiryTimer);
+        spotlightText.textContent = `${deviceName || 'Device'} connected`;
+        pairingInstructions.textContent = 'Pairing complete.';
+        spotlightOrb.dissolve(() => {
+          if (orbSpotlightModal.open) orbSpotlightModal.close();
+          activePairing = null;
+          btnOpenSpotlight.textContent = '+ Add Device';
+          refreshOrbRestingState();
+        });
+      });
+
+      socket.on('pairing.authenticating', ({ sessionId }) => {
+        if (!activePairing || activePairing.sessionId !== sessionId || activePairing.state !== 'displayed') return;
+        spotlightOrb.pulse('handshake');
+        spotlightText.textContent = 'Phone found · verifying pairing';
+        pairingInstructions.textContent = 'The phone decoded this Orb. Verifying the one-time pairing session…';
+      });
+
+      socket.on('pairing.failed', ({ message, reason }) => {
+        spotlightText.textContent = 'Could not create pairing Orb';
+        pairingInstructions.textContent = message || (reason === 'invalid-host-address'
+          ? 'The desktop could not resolve its local network address. Check Wi-Fi and try again.'
+          : 'Try creating a new pairing session.');
+        showToast(message || 'Pairing could not start');
+      });
+
+      socket.on('pairing.cancelled', ({ sessionId }) => {
+        if (!activePairing || activePairing.sessionId !== sessionId) return;
+        activePairing.state = 'cancelled';
+        clearTimeout(pairingExpiryTimer);
+        spotlightOrb.dismiss(() => {
+          if (orbSpotlightModal.open) orbSpotlightModal.close();
+          activePairing = null;
+          btnOpenSpotlight.textContent = '+ Add Device';
+        });
+        pairingInstructions.textContent = 'Pairing cancelled. Add a device to create a new Orb.';
+      });
+
+
+      socket.on('listeners-updated', ({ listeners }) => {
+        renderListeners(listeners);
+      });
+
+      socket.on('device-handshake', ({ deviceName, oobVerified, reconnected }) => {
+        if (reconnected) {
+          speakOrb(`${deviceName} reconnected`, 'handshake');
+          showToast(`${deviceName} reconnected`);
+          return;
+        }
+        const badge = oobVerified ? 'Orb OOB Verified ✓' : 'Paired ✓';
+        speakOrb(`${deviceName} • ${badge}`, 'handshake');
+        showToast(`${deviceName} ${oobVerified ? 'paired via Orb!' : 'paired!'}`);
+      });
+
+      socket.on('listener-tuning-changed', ({ deviceName, soundPreset }) => {
+        speakOrb(`${deviceName} → ${soundPreset}`, soundPreset);
+      });
+
+      socket.on('listener-activity', ({ id, deviceName, kind }) => {
+        pingedUntil.set(id, Date.now() + 2600);
+        renderListeners(latestListeners);
+        if (kind === 'request-share') {
+          speakOrb(`${deviceName} wants audio!`, 'request');
+          showToast(`${deviceName} is waiting for audio — click Start Sharing`);
+          btnShare.classList.remove('pulse-cta');
+          void btnShare.offsetWidth;
+          btnShare.classList.add('pulse-cta');
+        } else {
+          speakOrb(`${deviceName} waved 👋`, 'ping-in');
+          showToast(`${deviceName} pinged this host!`);
+        }
+      });
+
+      socket.on('audio-level', ({ left, right }) => {
+        hostOrb.setAudioLevel(left, right);
+        const lPct = Math.min(100, Math.round(Math.pow(left || 0, 0.55) * 100));
+        const rPct = Math.min(100, Math.round(Math.pow(right || 0, 0.55) * 100));
+        vuLeftEl.style.width = `${lPct}%`;
+        vuRightEl.style.width = `${rPct}%`;
+      });
+
+      socket.on('share-started', () => {
+        setStatus('Streaming system audio live.');
+        setHostState('sharing', 'Streaming Live');
+        speakOrb('Audio beam active', 'handshake');
+        btnShare.disabled = true;
+        btnStop.disabled = false;
+      });
+
+      socket.on('share-stopped', () => {
+        setStatus('Host connected (not sharing).');
+        setHostState('connected', 'Host Ready');
+        btnShare.disabled = false;
+        btnStop.disabled = true;
+      });
+
+      socket.on('share-error', ({ message }) => {
+        setStatus('Share failed: ' + message);
+        setHostState('connected', 'Host Ready');
+        btnShare.disabled = false;
+        btnStop.disabled = true;
+      });
+    }
+
+    btnConnect.onclick = connectHost;
+
+    btnShare.onclick = () => {
+      if (!socket?.connected) {
+        setStatus('Connect to the server before starting audio capture.');
+        return;
+      }
+      setStatus('Starting system audio capture…');
+      btnShare.disabled = true;
+      socket.emit('start-sharing');
+    };
+
+    btnStop.onclick = () => {
+      if (socket?.connected) socket.emit('stop-sharing');
+      btnStop.disabled = true;
+    };
+
+    btnPingAll.onclick = () => {
+      if (!socket?.connected) return;
+      socket.emit('ping-all-listeners');
+      speakOrb('Pinging all devices…', 'ping-out');
+      showToast('Pinged all connected devices!');
+    };
+
+    connectHost();
+  </script>
+</body>
+</html>

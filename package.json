@@ -1,0 +1,68 @@
+{
+  "name": "soundbeam",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Stream system audio from Windows & Linux to mobile devices with optical particle-orb pairing and custom sound tunings.",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "node server.js",
+    "desktop": "electron .",
+    "build:android": "sh scripts/build-android.sh",
+    "build:deb": "npm run build:android && sh scripts/build-deb.sh",
+    "build:msi": "powershell -ExecutionPolicy Bypass -File scripts/build-win-msi.ps1"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.7.5"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0"
+  },
+  "build": {
+    "appId": "com.soundbeam.desktop",
+    "productName": "SoundBeam",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "package.json",
+      "server.js",
+      "android/version.properties",
+      "desktop/main.js",
+      "public/**/*",
+      "assets/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "desktop/win/WasapiLoopback.exe",
+        "to": "win/WasapiLoopback.exe"
+      },
+      {
+        "from": "android/app/build/outputs/apk/debug/app-debug.apk",
+        "to": "android/soundbeam.apk"
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "msi",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "msi": {
+      "oneClick": false,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SoundBeam",
+      "artifactName": "SoundBeam-${version}-x64.${ext}"
+    }
+  }
+}

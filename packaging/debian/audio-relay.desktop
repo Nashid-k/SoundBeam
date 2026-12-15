@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SoundBeam
+GenericName=Wireless System Audio Relay
+Comment=Stream laptop system audio to mobile devices
+Exec=/usr/bin/soundbeam-launch
+Icon=soundbeam
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupNotify=false
+StartupWMClass=soundbeam
