@@ -24,6 +24,7 @@ import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.params.StreamConfigurationMap;
 import android.media.Image;
 import android.media.ImageReader;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -35,6 +36,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -90,7 +92,7 @@ public final class OrbScannerActivity extends Activity {
         cameraManager = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.BLACK);
+        root.setBackgroundColor(Color.rgb(6, 7, 10));
 
         previewView = new TextureView(this);
         root.addView(previewView, new FrameLayout.LayoutParams(
@@ -102,28 +104,28 @@ public final class OrbScannerActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
-        // Top Liquid Glass pill bar
+        // Top Liquid Glass bar
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setPadding(dp(16), dp(22), dp(16), dp(12));
 
         TextView titlePill = new TextView(this);
-        titlePill.setText("Scan Particle Orb");
-        titlePill.setTextColor(Color.WHITE);
+        titlePill.setText("Scan Host Orb");
+        titlePill.setTextColor(Color.rgb(245, 245, 247));
         titlePill.setTextSize(15);
         titlePill.setTypeface(null, android.graphics.Typeface.BOLD);
         titlePill.setPadding(dp(14), dp(8), dp(14), dp(8));
-        titlePill.setBackground(glassPill(Color.argb(180, 14, 20, 38), Color.argb(95, 255, 255, 255)));
+        titlePill.setBackground(glassPill(Color.argb(210, 18, 20, 26), Color.argb(46, 255, 255, 255)));
         topBar.addView(titlePill);
 
         fpsBadge = new TextView(this);
         fpsBadge.setText("60 FPS");
-        fpsBadge.setTextColor(Color.rgb(186, 230, 253));
+        fpsBadge.setTextColor(Color.rgb(100, 181, 255));
         fpsBadge.setTextSize(12);
         fpsBadge.setTypeface(null, android.graphics.Typeface.BOLD);
         fpsBadge.setPadding(dp(10), dp(6), dp(10), dp(6));
-        fpsBadge.setBackground(glassPill(Color.argb(175, 16, 26, 48), Color.argb(110, 56, 189, 248)));
+        fpsBadge.setBackground(glassPill(Color.argb(200, 13, 15, 20), Color.argb(90, 10, 132, 255)));
         LinearLayout.LayoutParams fpsParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         fpsParams.setMargins(dp(8), 0, 0, 0);
@@ -133,11 +135,11 @@ public final class OrbScannerActivity extends Activity {
 
         Button closeBtn = new Button(this);
         closeBtn.setText("Close");
-        closeBtn.setTextColor(Color.WHITE);
+        closeBtn.setTextColor(Color.rgb(245, 245, 247));
         closeBtn.setAllCaps(false);
         closeBtn.setTextSize(14);
         closeBtn.setPadding(dp(16), dp(6), dp(16), dp(6));
-        closeBtn.setBackground(glassPill(Color.argb(180, 14, 20, 38), Color.argb(95, 255, 255, 255)));
+        closeBtn.setBackground(glassPill(Color.argb(210, 18, 20, 26), Color.argb(46, 255, 255, 255)));
         closeBtn.setOnClickListener(v -> finish());
         topBar.addView(closeBtn);
 
@@ -146,29 +148,29 @@ public final class OrbScannerActivity extends Activity {
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP));
 
-        // Bottom Liquid Glass pill bar
+        // Bottom Liquid Glass bar
         LinearLayout bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.VERTICAL);
         bottomBar.setGravity(Gravity.CENTER_HORIZONTAL);
         bottomBar.setPadding(dp(20), dp(12), dp(20), dp(28));
 
         hintText = new TextView(this);
-        hintText.setText("Center the swirling host orb inside the circular lens");
-        hintText.setTextColor(Color.WHITE);
+        hintText.setText("Center the host’s Orb inside the ring");
+        hintText.setTextColor(Color.rgb(245, 245, 247));
         hintText.setTextSize(13);
         hintText.setPadding(dp(16), dp(9), dp(16), dp(9));
-        hintText.setBackground(glassPill(Color.argb(185, 14, 20, 38), Color.argb(85, 255, 255, 255)));
+        hintText.setBackground(glassPill(Color.argb(210, 18, 20, 26), Color.argb(42, 255, 255, 255)));
         bottomBar.addView(hintText);
 
         torchBtn = new Button(this);
         torchBtn.setText("Flashlight Off");
-        torchBtn.setTextColor(Color.WHITE);
+        torchBtn.setTextColor(Color.rgb(245, 245, 247));
         torchBtn.setAllCaps(false);
         torchBtn.setTextSize(13);
         torchBtn.setPadding(dp(18), dp(8), dp(18), dp(8));
-        torchBtn.setBackground(glassPill(Color.argb(185, 26, 38, 66), Color.argb(115, 56, 189, 248)));
+        torchBtn.setBackground(glassPill(Color.argb(210, 18, 20, 26), Color.argb(90, 10, 132, 255)));
         LinearLayout.LayoutParams torchParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(42));
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(44));
         torchParams.setMargins(0, dp(10), 0, 0);
         torchBtn.setLayoutParams(torchParams);
         torchBtn.setOnClickListener(v -> toggleTorch());
@@ -179,7 +181,31 @@ public final class OrbScannerActivity extends Activity {
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM));
 
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int left = 0;
+            int top = 0;
+            int right = 0;
+            int bottom = 0;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                left = bars.left;
+                top = bars.top;
+                right = bars.right;
+                bottom = bars.bottom;
+            } else {
+                left = insets.getSystemWindowInsetLeft();
+                top = insets.getSystemWindowInsetTop();
+                right = insets.getSystemWindowInsetRight();
+                bottom = insets.getSystemWindowInsetBottom();
+            }
+            topBar.setPadding(dp(16) + left, dp(14) + top, dp(16) + right, dp(12));
+            bottomBar.setPadding(dp(20) + left, dp(12), dp(20) + right, dp(24) + bottom);
+            return insets;
+        });
+
         setContentView(root);
+        root.requestApplyInsets();
     }
 
     @Override
@@ -568,8 +594,11 @@ public final class OrbScannerActivity extends Activity {
         locked = true;
         uiHandler.post(() -> {
             reticleView.triggerLocked();
-            reticleView.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
-            hintText.setText("Orb OOB key verified — pairing…");
+            int haptic = Build.VERSION.SDK_INT >= 30
+                    ? HapticFeedbackConstants.CONFIRM
+                    : HapticFeedbackConstants.LONG_PRESS;
+            reticleView.performHapticFeedback(haptic);
+            hintText.setText("Orb verified — pairing…");
             uiHandler.postDelayed(() -> {
                 Intent out = new Intent()
                         .putExtra(EXTRA_SERVER_URL, decoded.serverUrl)
@@ -610,7 +639,7 @@ public final class OrbScannerActivity extends Activity {
         OrbReticleView(Context context) {
             super(context);
             setLayerType(LAYER_TYPE_SOFTWARE, null);
-            maskPaint.setColor(Color.argb(165, 4, 6, 13));
+            maskPaint.setColor(Color.argb(175, 6, 7, 10));
             clearPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
             ringPaint.setStyle(Paint.Style.STROKE);
             glowPaint.setStyle(Paint.Style.STROKE);
@@ -648,15 +677,15 @@ public final class OrbScannerActivity extends Activity {
 
             float haloR = radius + baseRadius * (0.055f + smoothEnergy * 0.045f);
             int glowColor = locked
-                    ? Color.argb(210, 34, 197, 94)
-                    : Color.argb((int) (80 + smoothEnergy * 145), 56, 189, 248);
+                    ? Color.argb(215, 48, 209, 88)
+                    : Color.argb((int) (85 + smoothEnergy * 145), 10, 132, 255);
             glowPaint.setColor(glowColor);
             glowPaint.setStrokeWidth(6f + smoothEnergy * 8f);
             canvas.drawCircle(cx, cy, haloR, glowPaint);
 
             int[] colors = locked
-                    ? new int[]{Color.rgb(34, 197, 94), Color.rgb(56, 189, 248), Color.rgb(34, 197, 94)}
-                    : new int[]{Color.rgb(124, 92, 255), Color.rgb(56, 189, 248), Color.rgb(167, 139, 250), Color.rgb(124, 92, 255)};
+                    ? new int[]{Color.rgb(48, 209, 88), Color.rgb(56, 204, 255), Color.rgb(48, 209, 88)}
+                    : new int[]{Color.rgb(10, 132, 255), Color.rgb(56, 204, 255), Color.rgb(130, 150, 255), Color.rgb(10, 132, 255)};
             SweepGradient sweep = new SweepGradient(cx, cy, colors, null);
             Matrix m = new Matrix();
             m.setRotate((phase * 48f) % 360f, cx, cy);

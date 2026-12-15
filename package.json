@@ -1,11 +1,14 @@
 {
   "name": "soundbeam",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Stream system audio from Windows & Linux to mobile devices with optical particle-orb pairing and custom sound tunings.",
   "main": "desktop/main.js",
   "scripts": {
+    "dev": "node server.js",
     "start": "node server.js",
+    "build": "node --check server.js && node --check desktop/main.js",
+    "lint": "node --check server.js && node --check public/orb.js && node --check public/optical-codec.js && node --check public/orb-scanner.js",
     "desktop": "electron .",
     "build:android": "sh scripts/build-android.sh",
     "build:deb": "npm run build:android && sh scripts/build-deb.sh",

@@ -53,6 +53,7 @@ cp -a "$project_dir/public" "$package_root/opt/soundbeam/public"
 cp -a "$project_dir/assets" "$package_root/opt/soundbeam/assets"
 cp -a "$project_dir/node_modules" "$package_root/opt/soundbeam/node_modules"
 install -m 0644 "$project_dir/desktop/main.js" "$package_root/opt/soundbeam/desktop/main.js"
+install -m 0644 "$project_dir/android/version.properties" "$package_root/opt/soundbeam/android/version.properties"
 install -m 0644 "$apk_path" "$package_root/opt/soundbeam/android/soundbeam.apk"
 
 install -m 0755 "$project_dir/packaging/debian/audio-relay-launch" \

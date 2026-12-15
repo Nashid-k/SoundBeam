@@ -126,7 +126,7 @@ function openWindow(port) {
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
-  mainWindow.loadURL(`http://127.0.0.1:${port}/`);
+  mainWindow.loadURL(`http://127.0.0.1:${port}/studio`);
 }
 
 process.on("exit", () => {

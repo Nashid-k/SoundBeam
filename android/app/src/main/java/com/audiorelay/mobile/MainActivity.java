@@ -1,9 +1,6 @@
 package com.audiorelay.mobile;
 
 import android.Manifest;
-import android.animation.ObjectAnimator;
-import android.animation.PropertyValuesHolder;
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -11,23 +8,47 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ImageFormat;
+import android.graphics.Matrix;
 import android.graphics.Paint;
-import android.graphics.RadialGradient;
-import android.graphics.Shader;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.RectF;
+import android.graphics.SurfaceTexture;
+import android.graphics.SweepGradient;
 import android.graphics.drawable.GradientDrawable;
+import android.hardware.camera2.CameraAccessException;
+import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraDevice;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.params.StreamConfigurationMap;
+import android.media.Image;
+import android.media.ImageReader;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.text.InputType;
+import android.util.Range;
+import android.util.Size;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.Surface;
+import android.view.TextureView;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
+import android.view.WindowInsets;
 import android.view.animation.OvershootInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.webkit.JavascriptInterface;
@@ -43,11 +64,16 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.ByteBuffer;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -56,57 +82,88 @@ public final class MainActivity extends Activity {
     private static final String PREFERENCES = "soundbeam";
     private static final String LEGACY_PREFERENCES = "audio-relay";
     private static final String SERVER_KEY = "server";
-    private static final String ONBOARDED_KEY = "onboarded_v5";
+    private static final String ANDROID_ONBOARDED_KEY = "android_onboarded_v1";
     private static final int REQ_NOTIFICATIONS = 401;
-    private static final int REQ_ORB_SCAN = 601;
+    private static final int REQ_CAMERA = 501;
 
-    private static final int COLOR_BG = Color.rgb(4, 6, 13);
-    private static final int COLOR_GLASS = Color.argb(210, 18, 25, 45);
-    private static final int COLOR_GLASS_ELEVATED = Color.argb(225, 28, 38, 66);
-    private static final int COLOR_GLASS_DOCK = Color.argb(230, 14, 19, 36);
-    private static final int COLOR_GLASS_STROKE = Color.argb(56, 255, 255, 255);
-    private static final int COLOR_ACCENT = Color.rgb(124, 92, 255);
-    private static final int COLOR_CYAN = Color.rgb(56, 189, 248);
-    private static final int COLOR_LIVE = Color.rgb(34, 197, 94);
-    private static final int COLOR_WARN = Color.rgb(245, 158, 11);
-    private static final int COLOR_MUTED = Color.argb(180, 226, 232, 240);
+    // iOS 27-inspired OLED dark & Apple system color tokens matching host.html & listen.html
+    private static final int COLOR_BG = Color.rgb(6, 7, 10);
+    private static final int COLOR_SURFACE = Color.rgb(18, 20, 26);
+    private static final int COLOR_SURFACE_INSET = Color.rgb(13, 15, 20);
+    private static final int COLOR_GLASS_SHEET = Color.argb(240, 22, 24, 32);
+    private static final int COLOR_HAIRLINE = Color.argb(26, 255, 255, 255);
+    private static final int COLOR_HAIRLINE_STRONG = Color.argb(54, 255, 255, 255);
+    private static final int COLOR_BLUE = Color.rgb(10, 132, 255);
+    private static final int COLOR_GREEN = Color.rgb(48, 209, 88);
+    private static final int COLOR_AMBER = Color.rgb(255, 159, 10);
+    private static final int COLOR_RED = Color.rgb(255, 69, 58);
+    private static final int COLOR_LABEL = Color.rgb(245, 245, 247);
+    private static final int COLOR_LABEL_SECONDARY = Color.argb(168, 235, 235, 245);
 
-    private FrameLayout rootContainer;
-    private LinearLayout mainScreen;
-    private ScrollView onboardingScreen;
-
+    private LinearLayout rootLayout;
     private FrameLayout stageContainer;
-    private ScrollView emptyStateCard;
+    private FrameLayout scannerStage;
+    private TextureView previewView;
+    private InlineOrbReticleView reticleView;
+    private LinearLayout cameraPermissionCard;
+    private LinearLayout pairingLockCard;
+    private TextView pairingLockText;
+    private TextView scannerHintText;
+    private Button torchBtn;
+    private Button manualEntryBtn;
+
+    private TextView headerStateText;
+    private Button headerHelpBtn;
+    private Button headerActionBtn;
+
+    private LinearLayout onboardingStage;
+    private TextView onboardStepLabel;
+    private TextView onboardTitleText;
+    private TextView onboardBodyText;
+    private Button onboardActionBtn;
+    private Button onboardBackBtn;
+    private Button onboardNextBtn;
+    private int onboardStep = 1;
+    private volatile boolean isOnboardingActive = false;
+
+    private WebView listenerView;
     private LinearLayout serverSheet;
     private EditText serverInput;
-    private TextView statusText;
-    private TextView emptyStatusText;
-    private View statusDot;
-    private TextView statusBadge;
-    private WebView listenerView;
-    private ObjectAnimator dotPulseAnimator;
-
+    private TextView sheetStatusText;
     private Button batteryOptSheetBtn;
-    private Button navScanBtn;
-    private Button navServerBtn;
-    private Button navGuideBtn;
+    private LinearLayout helpSheet;
+    private Button helpBatteryBtn;
 
-    private TextView onboardStepPill;
-    private TextView onboardTitle;
-    private TextView onboardBody;
-    private TextView onboardTipCard;
-    private View[] stepPips = new View[3];
-    private Button onboardBackBtn;
-    private Button onboardBgBtn;
-    private Button onboardScanBtn;
-    private Button onboardNextBtn;
-    private int onboardStep = 0;
+    private volatile boolean isWebSessionActive = false;
+    private volatile boolean isConnecting = false;
+    private volatile boolean scannerLocked = false;
+    private boolean torchOn = false;
+
+    private CameraManager cameraManager;
+    private String cameraId;
+    private CameraDevice cameraDevice;
+    private CameraCaptureSession captureSession;
+    private ImageReader imageReader;
+    private CaptureRequest.Builder previewRequestBuilder;
+    private Size previewSize = new Size(1280, 720);
+    private Size yuvSize = new Size(640, 480);
+    private Range<Integer> chosenFpsRange;
+    private int exposureCompValue = 0;
+
+    private HandlerThread bgThread;
+    private Handler bgHandler;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private byte[] prevU;
+    private byte[] prevV;
+    private final float[] diffRoi = new float[OpticalOrbCodec.ROI_SIZE * OpticalOrbCodec.ROI_SIZE];
+    private final List<float[]> temporalHistory = new ArrayList<>();
+
     private final ExecutorService updateExecutor = Executors.newSingleThreadExecutor();
 
     private final BroadcastReceiver disconnectReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            runOnUiThread(() -> disconnect());
+            runOnUiThread(() -> disconnect("Disconnected from notification."));
         }
     };
 
@@ -116,12 +173,24 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (!connected) {
                     stopKeepAliveService();
-                    setConnectionVisual("idle", "Idle");
+                    if (isWebSessionActive) {
+                        setHeaderState("Reconnecting", COLOR_AMBER);
+                    }
                     return;
                 }
                 startOrUpdateKeepAliveService(streaming, hostName);
-                setConnectionVisual("connected", streaming ? "Streaming" : "Linked");
+                setHeaderState(streaming ? "Streaming" : "Linked", streaming ? COLOR_GREEN : COLOR_BLUE);
             });
+        }
+
+        @JavascriptInterface
+        public void onUnpaired(String reason) {
+            runOnUiThread(() -> disconnect(reason));
+        }
+
+        @JavascriptInterface
+        public void triggerHaptic(String kind) {
+            runOnUiThread(() -> performNativeHaptic(kind));
         }
 
         @JavascriptInterface
@@ -142,13 +211,15 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void onUpdateProgress(int percent) {
             runOnUiThread(() -> listenerView.evaluateJavascript(
-                    "window.soundbeamUpdateProgress && window.soundbeamUpdateProgress(" + Math.max(0, Math.min(100, percent)) + ")", null));
+                    "window.soundbeamUpdateProgress && window.soundbeamUpdateProgress("
+                            + Math.max(0, Math.min(100, percent)) + ")", null));
         }
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        cameraManager = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
         buildInterface();
 
         IntentFilter filter = new IntentFilter(AudioKeepAliveService.ACTION_DISCONNECT_REQUESTED);
@@ -167,14 +238,15 @@ public final class MainActivity extends Activity {
 
         refreshBatteryOptimizationUi();
 
+        boolean isOnboarded = prefs.getBoolean(ANDROID_ONBOARDED_KEY, false);
         if (intentServer != null && !intentServer.isEmpty()) {
-            prefs.edit().putBoolean(ONBOARDED_KEY, true).apply();
-            showMainScreen(false);
             connect(intentServer, null);
+        } else if (!savedServer.isEmpty()) {
+            connect(savedServer, null);
+        } else if (!isOnboarded) {
+            showOnboardingStage(1);
         } else {
-            prefs.edit().putBoolean(ONBOARDED_KEY, true).apply();
-            showMainScreen(false);
-            if (!savedServer.isEmpty()) connect(savedServer, null);
+            showScannerStage(null);
         }
     }
 
@@ -186,6 +258,18 @@ public final class MainActivity extends Activity {
             listenerView.evaluateJavascript("window.soundbeamUpdateFailed && window.soundbeamUpdateFailed()", null);
         }
         refreshBatteryOptimizationUi();
+        refreshOnboardingStepUi();
+        if (!isOnboardingActive && !isWebSessionActive && !isConnecting && !scannerLocked) {
+            startBackgroundThread();
+            ensureCameraOrPrompt(false);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        closeCamera();
+        stopBackgroundThread();
+        super.onPause();
     }
 
     @Override
@@ -194,37 +278,1171 @@ public final class MainActivity extends Activity {
         setIntent(intent);
         String server = serverFromIntent(intent);
         if (server == null) return;
-        getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit().putBoolean(ONBOARDED_KEY, true).apply();
         serverInput.setText(server);
-        showMainScreen(false);
         connect(server, null);
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode == REQ_ORB_SCAN) {
-            if (resultCode != RESULT_OK || data == null) {
-                return;
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_CAMERA) {
+            refreshOnboardingStepUi();
+            if (isOnboardingActive) return;
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                cameraPermissionCard.setVisibility(View.GONE);
+                scannerHintText.setText("Point at the host’s swirling Orb");
+                startBackgroundThread();
+                if (previewView.isAvailable()) {
+                    openCamera(previewView.getWidth(), previewView.getHeight());
+                } else {
+                    previewView.setSurfaceTextureListener(surfaceListener);
+                }
+            } else {
+                cameraPermissionCard.setVisibility(View.VISIBLE);
+                scannerHintText.setText("Allow camera access or enter the host address below.");
             }
-            String serverUrl = data.getStringExtra(OrbScannerActivity.EXTRA_SERVER_URL);
-            String oobToken = data.getStringExtra(OrbScannerActivity.EXTRA_OOB_TOKEN);
-            if (serverUrl == null || serverUrl.trim().isEmpty()) {
-                Toast.makeText(this, "Could not decode host orb.", Toast.LENGTH_LONG).show();
-                return;
-            }
-            getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit().putBoolean(ONBOARDED_KEY, true).apply();
-            serverInput.setText(serverUrl.trim());
-            showMainScreen(true);
-            connect(serverUrl.trim(), oobToken);
-            return;
+        } else if (requestCode == REQ_NOTIFICATIONS) {
+            refreshOnboardingStepUi();
+            refreshBatteryOptimizationUi();
         }
-        super.onActivityResult(requestCode, resultCode, data);
     }
 
-    private void startOrbScanner() {
-        Intent intent = new Intent(this, OrbScannerActivity.class);
-        startActivityForResult(intent, REQ_ORB_SCAN);
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+    private void buildInterface() {
+        if (Build.VERSION.SDK_INT < 35) {
+            getWindow().setStatusBarColor(COLOR_BG);
+            getWindow().setNavigationBarColor(COLOR_BG);
+        }
+
+        rootLayout = new LinearLayout(this);
+        rootLayout.setOrientation(LinearLayout.VERTICAL);
+        rootLayout.setBackgroundColor(COLOR_BG);
+        rootLayout.setOnApplyWindowInsetsListener((v, insets) -> {
+            int left = 0;
+            int top = 0;
+            int right = 0;
+            int bottom = 0;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                left = bars.left;
+                top = bars.top;
+                right = bars.right;
+                bottom = bars.bottom;
+            } else {
+                left = insets.getSystemWindowInsetLeft();
+                top = insets.getSystemWindowInsetTop();
+                right = insets.getSystemWindowInsetRight();
+                bottom = insets.getSystemWindowInsetBottom();
+            }
+            v.setPadding(left, top, right, bottom);
+            return insets;
+        });
+
+        // Clean Apple-style minimal header
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(16), dp(10), dp(16), dp(10));
+        header.setBackgroundColor(COLOR_BG);
+
+        TextView title = new TextView(this);
+        title.setText("SoundBeam");
+        title.setTextColor(COLOR_LABEL);
+        title.setTextSize(19);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        title.setOnLongClickListener(v -> {
+            setServerSheetVisible(serverSheet.getVisibility() != View.VISIBLE, true);
+            return true;
+        });
+        header.addView(title);
+
+        headerStateText = new TextView(this);
+        headerStateText.setTextSize(11);
+        headerStateText.setTypeface(null, android.graphics.Typeface.BOLD);
+        headerStateText.setPadding(dp(9), dp(3), dp(9), dp(3));
+        headerStateText.setVisibility(View.GONE);
+        LinearLayout.LayoutParams stateParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        stateParams.setMargins(dp(10), 0, dp(8), 0);
+        header.addView(headerStateText, stateParams);
+
+        header.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        headerHelpBtn = pillButton("Help", COLOR_SURFACE, COLOR_HAIRLINE_STRONG);
+        headerHelpBtn.setTextSize(12);
+        LinearLayout.LayoutParams helpBtnParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(34));
+        helpBtnParams.setMargins(0, 0, dp(6), 0);
+        headerHelpBtn.setLayoutParams(helpBtnParams);
+        headerHelpBtn.setOnClickListener(v ->
+                setHelpSheetVisible(helpSheet.getVisibility() != View.VISIBLE, true));
+        header.addView(headerHelpBtn);
+
+        headerActionBtn = pillButton("Address", COLOR_SURFACE, COLOR_HAIRLINE_STRONG);
+        headerActionBtn.setTextSize(12);
+        headerActionBtn.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)));
+        headerActionBtn.setOnClickListener(v ->
+                setServerSheetVisible(serverSheet.getVisibility() != View.VISIBLE, true));
+        header.addView(headerActionBtn);
+
+        rootLayout.addView(header);
+
+        View topHairline = new View(this);
+        topHairline.setBackgroundColor(COLOR_HAIRLINE);
+        rootLayout.addView(topHairline, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 1));
+
+        stageContainer = new FrameLayout(this);
+        stageContainer.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // 1. In-App Camera2 Optical Orb Scanner Stage (default unpaired view — zero pairing orb on mobile)
+        scannerStage = buildScannerStage();
+        stageContainer.addView(scannerStage, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        // 2. Live WebView Player (revealed only once paired)
+        listenerView = new WebView(this);
+        listenerView.setBackgroundColor(COLOR_BG);
+        listenerView.getSettings().setJavaScriptEnabled(true);
+        listenerView.getSettings().setDomStorageEnabled(true);
+        listenerView.getSettings().setUseWideViewPort(true);
+        listenerView.getSettings().setLoadWithOverviewMode(true);
+        listenerView.getSettings().setSupportZoom(false);
+        listenerView.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        listenerView.setHorizontalScrollBarEnabled(false);
+        listenerView.addJavascriptInterface(new SoundBeamJsBridge(), "SoundBeamBridge");
+        listenerView.setVisibility(View.GONE);
+        listenerView.setWebChromeClient(new WebChromeClient());
+        listenerView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if ("about:blank".equals(url)) return;
+                isConnecting = false;
+                isWebSessionActive = true;
+                isOnboardingActive = false;
+                scannerLocked = false;
+                closeCamera();
+                onboardingStage.setVisibility(View.GONE);
+                pairingLockCard.setVisibility(View.GONE);
+                scannerStage.setVisibility(View.GONE);
+                listenerView.setVisibility(View.VISIBLE);
+                listenerView.setAlpha(0f);
+                listenerView.animate().alpha(1f).setDuration(260).start();
+                setHeaderState("Linked", COLOR_BLUE);
+                headerHelpBtn.setVisibility(View.VISIBLE);
+                headerActionBtn.setText("Settings");
+                refreshBatteryOptimizationUi();
+                sheetStatusText.setText("Connected to host.");
+                setServerSheetVisible(false, true);
+                setHelpSheetVisible(false, false);
+            }
+
+            @Override
+            public void onReceivedError(
+                    WebView view,
+                    WebResourceRequest request,
+                    WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    disconnect("Could not reach host. Check Wi-Fi and scan the Orb again.");
+                }
+            }
+        });
+        stageContainer.addView(listenerView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        // 3. First-Run Native Android Onboarding Stage
+        onboardingStage = buildOnboardingStage();
+        onboardingStage.setVisibility(View.GONE);
+        stageContainer.addView(onboardingStage, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        // 4. Liquid Glass Server & Background Audio Sheet
+        serverSheet = buildServerSheet();
+        serverSheet.setVisibility(View.GONE);
+        FrameLayout.LayoutParams sheetParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM);
+        sheetParams.setMargins(dp(12), dp(12), dp(12), dp(12));
+        stageContainer.addView(serverSheet, sheetParams);
+
+        // 5. Liquid Glass Android-Specific Help Sheet
+        helpSheet = buildHelpSheet();
+        helpSheet.setVisibility(View.GONE);
+        FrameLayout.LayoutParams helpParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM);
+        helpParams.setMargins(dp(12), dp(12), dp(12), dp(12));
+        stageContainer.addView(helpSheet, helpParams);
+
+        rootLayout.addView(stageContainer);
+        setContentView(rootLayout);
+        rootLayout.requestApplyInsets();
+    }
+
+    private FrameLayout buildScannerStage() {
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(COLOR_BG);
+
+        previewView = new TextureView(this);
+        frame.addView(previewView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        reticleView = new InlineOrbReticleView(this);
+        frame.addView(reticleView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        // Camera permission card shown only until CAMERA is granted
+        cameraPermissionCard = new LinearLayout(this);
+        cameraPermissionCard.setOrientation(LinearLayout.VERTICAL);
+        cameraPermissionCard.setGravity(Gravity.CENTER_HORIZONTAL);
+        cameraPermissionCard.setPadding(dp(24), dp(26), dp(24), dp(24));
+        cameraPermissionCard.setBackground(roundedBox(COLOR_SURFACE, COLOR_HAIRLINE_STRONG, 26));
+        cameraPermissionCard.setVisibility(View.GONE);
+
+        TextView permTitle = new TextView(this);
+        permTitle.setText("Scan Host Orb");
+        permTitle.setTextColor(COLOR_LABEL);
+        permTitle.setTextSize(21);
+        permTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        permTitle.setGravity(Gravity.CENTER);
+        cameraPermissionCard.addView(permTitle);
+
+        TextView permBody = new TextView(this);
+        permBody.setText("Allow camera access to scan the swirling Orb on your host computer and connect low-latency audio.");
+        permBody.setTextColor(COLOR_LABEL_SECONDARY);
+        permBody.setTextSize(14);
+        permBody.setGravity(Gravity.CENTER);
+        permBody.setLineSpacing(dp(4), 1f);
+        permBody.setPadding(0, dp(10), 0, dp(20));
+        cameraPermissionCard.addView(permBody);
+
+        Button allowCamBtn = pillButton("Enable Camera", COLOR_BLUE, Color.TRANSPARENT);
+        LinearLayout.LayoutParams allowParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        allowParams.setMargins(0, 0, 0, dp(10));
+        allowCamBtn.setLayoutParams(allowParams);
+        allowCamBtn.setOnClickListener(v ->
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA));
+        cameraPermissionCard.addView(allowCamBtn);
+
+        Button fallbackBtn = pillButton("Enter Host Address", COLOR_SURFACE_INSET, COLOR_HAIRLINE_STRONG);
+        fallbackBtn.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44)));
+        fallbackBtn.setOnClickListener(v -> setServerSheetVisible(true, true));
+        cameraPermissionCard.addView(fallbackBtn);
+
+        FrameLayout.LayoutParams permCardParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER);
+        permCardParams.setMargins(dp(20), 0, dp(20), 0);
+        frame.addView(cameraPermissionCard, permCardParams);
+
+        // Pairing handshake card shown briefly when Orb locks on
+        pairingLockCard = new LinearLayout(this);
+        pairingLockCard.setOrientation(LinearLayout.VERTICAL);
+        pairingLockCard.setGravity(Gravity.CENTER);
+        pairingLockCard.setPadding(dp(22), dp(18), dp(22), dp(18));
+        pairingLockCard.setBackground(roundedBox(Color.argb(232, 18, 20, 26), Color.argb(120, 48, 209, 88), 22));
+        pairingLockCard.setVisibility(View.GONE);
+
+        pairingLockText = new TextView(this);
+        pairingLockText.setText("Orb verified · connecting to host…");
+        pairingLockText.setTextColor(COLOR_LABEL);
+        pairingLockText.setTextSize(15);
+        pairingLockText.setTypeface(null, android.graphics.Typeface.BOLD);
+        pairingLockText.setGravity(Gravity.CENTER);
+        pairingLockCard.addView(pairingLockText);
+
+        FrameLayout.LayoutParams lockParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER);
+        lockParams.setMargins(dp(24), 0, dp(24), 0);
+        frame.addView(pairingLockCard, lockParams);
+
+        // Bottom camera controls bar
+        LinearLayout bottomBar = new LinearLayout(this);
+        bottomBar.setOrientation(LinearLayout.VERTICAL);
+        bottomBar.setGravity(Gravity.CENTER_HORIZONTAL);
+        bottomBar.setPadding(dp(18), dp(12), dp(18), dp(24));
+
+        scannerHintText = new TextView(this);
+        scannerHintText.setText("Point at the host’s swirling Orb");
+        scannerHintText.setTextColor(COLOR_LABEL);
+        scannerHintText.setTextSize(13);
+        scannerHintText.setGravity(Gravity.CENTER);
+        scannerHintText.setPadding(dp(16), dp(9), dp(16), dp(9));
+        scannerHintText.setBackground(roundedBox(Color.argb(205, 18, 20, 26), COLOR_HAIRLINE_STRONG, 999));
+        bottomBar.addView(scannerHintText);
+
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+        actionRow.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rowParams.setMargins(0, dp(12), 0, 0);
+        actionRow.setLayoutParams(rowParams);
+
+        torchBtn = pillButton("Flashlight", COLOR_SURFACE, COLOR_HAIRLINE_STRONG);
+        LinearLayout.LayoutParams torchParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(44));
+        torchParams.setMargins(0, 0, dp(10), 0);
+        torchBtn.setLayoutParams(torchParams);
+        torchBtn.setOnClickListener(v -> toggleTorch());
+        actionRow.addView(torchBtn);
+
+        manualEntryBtn = pillButton("Enter Address", COLOR_SURFACE, COLOR_HAIRLINE_STRONG);
+        manualEntryBtn.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)));
+        manualEntryBtn.setOnClickListener(v -> setServerSheetVisible(true, true));
+        actionRow.addView(manualEntryBtn);
+
+        bottomBar.addView(actionRow);
+
+        frame.addView(bottomBar, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM));
+
+        return frame;
+    }
+
+    private LinearLayout buildServerSheet() {
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(dp(18), dp(16), dp(18), dp(16));
+        sheet.setBackground(roundedBox(COLOR_GLASS_SHEET, COLOR_HAIRLINE_STRONG, 24));
+        sheet.setElevation(dp(14));
+
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView label = new TextView(this);
+        label.setText("Host & Background Play");
+        label.setTextColor(COLOR_LABEL);
+        label.setTextSize(16);
+        label.setTypeface(null, android.graphics.Typeface.BOLD);
+        label.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        topRow.addView(label);
+
+        Button closeBtn = pillButton("Done", COLOR_SURFACE_INSET, COLOR_HAIRLINE_STRONG);
+        closeBtn.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)));
+        closeBtn.setOnClickListener(v -> setServerSheetVisible(false, true));
+        topRow.addView(closeBtn);
+        sheet.addView(topRow);
+
+        serverInput = new EditText(this);
+        serverInput.setSingleLine(true);
+        serverInput.setHint("http://192.168.1.10:3000");
+        serverInput.setHintTextColor(Color.argb(120, 235, 235, 245));
+        serverInput.setTextColor(COLOR_LABEL);
+        serverInput.setPadding(dp(14), dp(10), dp(14), dp(10));
+        serverInput.setBackground(roundedBox(COLOR_SURFACE_INSET, COLOR_HAIRLINE, 14));
+        serverInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        serverInput.setImeOptions(EditorInfo.IME_ACTION_GO);
+        serverInput.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
+                connect(serverInput.getText().toString(), null);
+                return true;
+            }
+            return false;
+        });
+        LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46));
+        inputParams.setMargins(0, dp(12), 0, dp(10));
+        sheet.addView(serverInput, inputParams);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+
+        Button connectButton = pillButton("Connect", COLOR_BLUE, Color.TRANSPARENT);
+        LinearLayout.LayoutParams connectParams = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        connectParams.setMargins(0, 0, dp(8), 0);
+        connectButton.setLayoutParams(connectParams);
+        connectButton.setOnClickListener(view -> connect(serverInput.getText().toString(), null));
+        actions.addView(connectButton);
+
+        Button disconnectButton = pillButton(
+                "Disconnect",
+                Color.argb(34, 255, 69, 58),
+                Color.argb(90, 255, 69, 58));
+        disconnectButton.setTextColor(Color.rgb(255, 105, 97));
+        disconnectButton.setLayoutParams(new LinearLayout.LayoutParams(0, dp(44), 1f));
+        disconnectButton.setOnClickListener(view -> disconnect("Disconnected."));
+        actions.addView(disconnectButton);
+        sheet.addView(actions);
+
+        batteryOptSheetBtn = pillButton("Allow Background Play (Screen Off)", COLOR_SURFACE_INSET, COLOR_AMBER);
+        LinearLayout.LayoutParams batParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44));
+        batParams.setMargins(0, dp(10), 0, 0);
+        batteryOptSheetBtn.setLayoutParams(batParams);
+        batteryOptSheetBtn.setOnClickListener(v -> requestBackgroundPermission());
+        sheet.addView(batteryOptSheetBtn);
+
+        sheetStatusText = new TextView(this);
+        sheetStatusText.setText("Enter the host LAN URL or point the camera at the host Orb.");
+        sheetStatusText.setTextColor(COLOR_LABEL_SECONDARY);
+        sheetStatusText.setTextSize(12);
+        sheetStatusText.setPadding(0, dp(10), 0, 0);
+        sheet.addView(sheetStatusText);
+
+        return sheet;
+    }
+
+    private LinearLayout buildOnboardingStage() {
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackgroundColor(COLOR_BG);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        LinearLayout centerWrap = new LinearLayout(this);
+        centerWrap.setOrientation(LinearLayout.VERTICAL);
+        centerWrap.setGravity(Gravity.CENTER);
+        centerWrap.setPadding(dp(20), dp(24), dp(20), dp(20));
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(22), dp(24), dp(22), dp(22));
+        card.setBackground(roundedBox(COLOR_SURFACE, COLOR_HAIRLINE_STRONG, 26));
+
+        onboardStepLabel = new TextView(this);
+        onboardStepLabel.setTextColor(COLOR_BLUE);
+        onboardStepLabel.setTextSize(13);
+        onboardStepLabel.setTypeface(null, android.graphics.Typeface.BOLD);
+        card.addView(onboardStepLabel);
+
+        onboardTitleText = new TextView(this);
+        onboardTitleText.setTextColor(COLOR_LABEL);
+        onboardTitleText.setTextSize(23);
+        onboardTitleText.setTypeface(null, android.graphics.Typeface.BOLD);
+        onboardTitleText.setPadding(0, dp(6), 0, 0);
+        card.addView(onboardTitleText);
+
+        onboardBodyText = new TextView(this);
+        onboardBodyText.setTextColor(COLOR_LABEL_SECONDARY);
+        onboardBodyText.setTextSize(15);
+        onboardBodyText.setLineSpacing(dp(4), 1f);
+        onboardBodyText.setPadding(0, dp(10), 0, dp(18));
+        card.addView(onboardBodyText);
+
+        onboardActionBtn = pillButton("Allow Camera Access", COLOR_SURFACE_INSET, COLOR_BLUE);
+        LinearLayout.LayoutParams actParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46));
+        actParams.setMargins(0, 0, 0, dp(4));
+        onboardActionBtn.setLayoutParams(actParams);
+        card.addView(onboardActionBtn);
+
+        centerWrap.addView(card, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        scroll.addView(centerWrap);
+        container.addView(scroll);
+
+        LinearLayout navBar = new LinearLayout(this);
+        navBar.setOrientation(LinearLayout.HORIZONTAL);
+        navBar.setGravity(Gravity.CENTER_VERTICAL);
+        navBar.setPadding(dp(20), dp(12), dp(20), dp(20));
+
+        onboardBackBtn = pillButton("Skip", COLOR_SURFACE, COLOR_HAIRLINE_STRONG);
+        onboardBackBtn.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(46)));
+        onboardBackBtn.setOnClickListener(v -> {
+            if (onboardStep <= 1) finishOnboarding();
+            else {
+                onboardStep -= 1;
+                refreshOnboardingStepUi();
+            }
+        });
+        navBar.addView(onboardBackBtn);
+
+        navBar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        onboardNextBtn = pillButton("Continue", COLOR_BLUE, Color.TRANSPARENT);
+        onboardNextBtn.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(46)));
+        onboardNextBtn.setPadding(dp(22), dp(8), dp(22), dp(8));
+        onboardNextBtn.setOnClickListener(v -> {
+            if (onboardStep < 3) {
+                onboardStep += 1;
+                refreshOnboardingStepUi();
+            } else {
+                finishOnboarding();
+            }
+        });
+        navBar.addView(onboardNextBtn);
+
+        container.addView(navBar);
+        return container;
+    }
+
+    private LinearLayout buildHelpSheet() {
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(dp(18), dp(16), dp(18), dp(16));
+        sheet.setBackground(roundedBox(COLOR_GLASS_SHEET, COLOR_HAIRLINE_STRONG, 24));
+        sheet.setElevation(dp(14));
+
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView label = new TextView(this);
+        label.setText("Android Help");
+        label.setTextColor(COLOR_LABEL);
+        label.setTextSize(17);
+        label.setTypeface(null, android.graphics.Typeface.BOLD);
+        label.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        topRow.addView(label);
+
+        Button closeBtn = pillButton("Done", COLOR_SURFACE_INSET, COLOR_HAIRLINE_STRONG);
+        closeBtn.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)));
+        closeBtn.setOnClickListener(v -> setHelpSheetVisible(false, true));
+        topRow.addView(closeBtn);
+        sheet.addView(topRow);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        scrollParams.setMargins(0, dp(10), 0, dp(10));
+        scroll.setLayoutParams(scrollParams);
+
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setBackground(roundedBox(COLOR_SURFACE_INSET, COLOR_HAIRLINE, 16));
+
+        addHelpRow(list, "Optical Orb Camera Pairing",
+                "Hold your phone steady 25–50 cm from the computer's Orb and minimize screen glare. If your phone runs at 30fps, toggle 30fps Camera Assist on the host Orb modal.",
+                false);
+        addHelpRow(list, "Screen-Off Audio Playback",
+                "Allow unrestricted background battery use so Android keeps low-latency audio playing when your screen locks or when switching apps.",
+                true);
+        addHelpRow(list, "Wi-Fi & Manual Address",
+                "Keep your phone and Linux or Windows host on the same Wi-Fi network without VPNs or guest isolation. Tap Address or Settings anytime to join via LAN URL.",
+                true);
+
+        scroll.addView(list);
+        sheet.addView(scroll);
+
+        helpBatteryBtn = pillButton("Allow Background Play (Screen Off)", COLOR_SURFACE_INSET, COLOR_AMBER);
+        LinearLayout.LayoutParams batParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+        batParams.setMargins(0, 0, 0, dp(10));
+        helpBatteryBtn.setLayoutParams(batParams);
+        helpBatteryBtn.setOnClickListener(v -> requestBackgroundPermission());
+        sheet.addView(helpBatteryBtn);
+
+        Button replayBtn = pillButton("Replay Setup Walkthrough", COLOR_SURFACE, COLOR_HAIRLINE_STRONG);
+        replayBtn.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42)));
+        replayBtn.setOnClickListener(v -> {
+            setHelpSheetVisible(false, false);
+            showOnboardingStage(1);
+        });
+        sheet.addView(replayBtn);
+
+        return sheet;
+    }
+
+    private void addHelpRow(LinearLayout parent, String title, String body, boolean dividerTop) {
+        if (dividerTop) {
+            View divider = new View(this);
+            divider.setBackgroundColor(COLOR_HAIRLINE);
+            parent.addView(divider, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
+        }
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(dp(14), dp(11), dp(14), dp(11));
+
+        TextView t = new TextView(this);
+        t.setText(title);
+        t.setTextColor(COLOR_LABEL);
+        t.setTextSize(13.5f);
+        t.setTypeface(null, android.graphics.Typeface.BOLD);
+        row.addView(t);
+
+        TextView b = new TextView(this);
+        b.setText(body);
+        b.setTextColor(COLOR_LABEL_SECONDARY);
+        b.setTextSize(12.5f);
+        b.setLineSpacing(dp(2), 1f);
+        b.setPadding(0, dp(3), 0, 0);
+        row.addView(b);
+
+        parent.addView(row);
+    }
+
+    private void showOnboardingStage(int step) {
+        isOnboardingActive = true;
+        onboardStep = Math.max(1, Math.min(3, step));
+        closeCamera();
+        setServerSheetVisible(false, false);
+        setHelpSheetVisible(false, false);
+        scannerStage.setVisibility(View.GONE);
+        listenerView.setVisibility(View.GONE);
+        onboardingStage.setVisibility(View.VISIBLE);
+        headerHelpBtn.setVisibility(View.GONE);
+        refreshOnboardingStepUi();
+    }
+
+    private void refreshOnboardingStepUi() {
+        if (onboardingStage == null || onboardingStage.getVisibility() != View.VISIBLE) return;
+        onboardStepLabel.setText("Step " + onboardStep + " of 3");
+        onboardBackBtn.setText(onboardStep <= 1 ? "Skip" : "Back");
+        onboardNextBtn.setText(onboardStep >= 3 ? (isWebSessionActive ? "Back to Player" : "Start Scanning") : "Continue");
+
+        if (onboardStep == 1) {
+            onboardTitleText.setText("Pair via Host Orb");
+            onboardBodyText.setText("Point your camera at the swirling Orb on your Linux or Windows computer—no typing local addresses or static QR codes.");
+            boolean camGranted = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+            onboardActionBtn.setVisibility(View.VISIBLE);
+            onboardActionBtn.setText(camGranted ? "Camera Permission: Ready ✓" : "Allow Camera Access");
+            onboardActionBtn.setEnabled(!camGranted);
+            onboardActionBtn.setBackground(roundedBox(
+                    camGranted ? Color.argb(42, 48, 209, 88) : COLOR_SURFACE_INSET,
+                    camGranted ? COLOR_GREEN : COLOR_BLUE,
+                    999));
+            onboardActionBtn.setOnClickListener(v ->
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA));
+        } else if (onboardStep == 2) {
+            onboardTitleText.setText("Play With Screen Off");
+            onboardBodyText.setText("Exempt SoundBeam from Android battery sleep so low-latency audio keeps playing uninterrupted when your screen locks.");
+            boolean bgGranted = isBatteryOptimizationIgnored();
+            onboardActionBtn.setVisibility(View.VISIBLE);
+            onboardActionBtn.setText(bgGranted ? "Background Play: Active ✓" : "Allow Background Play");
+            onboardActionBtn.setEnabled(true);
+            onboardActionBtn.setBackground(roundedBox(
+                    bgGranted ? Color.argb(42, 48, 209, 88) : Color.argb(42, 255, 159, 10),
+                    bgGranted ? COLOR_GREEN : COLOR_AMBER,
+                    999));
+            onboardActionBtn.setOnClickListener(v -> requestBackgroundPermission());
+        } else {
+            onboardTitleText.setText("Personal Sound Tuning");
+            onboardBodyText.setText("Once connected, adjust volume, ping your host, and pick Cinema IMAX, Crystal Voice, Deep Bass, or Night Mode independently on this phone.");
+            onboardActionBtn.setVisibility(View.GONE);
+        }
+    }
+
+    private void finishOnboarding() {
+        getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+                .edit()
+                .putBoolean(ANDROID_ONBOARDED_KEY, true)
+                .apply();
+        isOnboardingActive = false;
+        onboardingStage.setVisibility(View.GONE);
+        headerHelpBtn.setVisibility(View.VISIBLE);
+        if (isWebSessionActive) {
+            listenerView.setVisibility(View.VISIBLE);
+        } else {
+            showScannerStage(null);
+        }
+    }
+
+    private void showScannerStage(String notice) {
+        isOnboardingActive = false;
+        isWebSessionActive = false;
+        isConnecting = false;
+        scannerLocked = false;
+        onboardingStage.setVisibility(View.GONE);
+        listenerView.setVisibility(View.GONE);
+        pairingLockCard.setVisibility(View.GONE);
+        scannerStage.setVisibility(View.VISIBLE);
+        reticleView.reset();
+        setHeaderState("", COLOR_LABEL_SECONDARY);
+        headerHelpBtn.setVisibility(View.VISIBLE);
+        headerActionBtn.setText("Address");
+        refreshBatteryOptimizationUi();
+        if (notice != null && !notice.trim().isEmpty()) {
+            scannerHintText.setText(notice.trim());
+        } else {
+            scannerHintText.setText("Point at the host’s swirling Orb");
+        }
+        startBackgroundThread();
+        ensureCameraOrPrompt(false);
+    }
+
+    private void ensureCameraOrPrompt(boolean requestIfMissing) {
+        if (isOnboardingActive || isWebSessionActive || isConnecting || scannerLocked) return;
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            cameraPermissionCard.setVisibility(View.VISIBLE);
+            torchBtn.setVisibility(View.GONE);
+            if (requestIfMissing) {
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+            }
+            return;
+        }
+        cameraPermissionCard.setVisibility(View.GONE);
+        torchBtn.setVisibility(View.VISIBLE);
+        if (previewView.isAvailable()) {
+            openCamera(previewView.getWidth(), previewView.getHeight());
+        } else {
+            previewView.setSurfaceTextureListener(surfaceListener);
+        }
+    }
+
+    private void setHeaderState(String label, int color) {
+        if (headerStateText == null) return;
+        if (label == null || label.isEmpty()) {
+            headerStateText.setVisibility(View.GONE);
+            headerStateText.setText("");
+            return;
+        }
+        int bg = Color.argb(36, Color.red(color), Color.green(color), Color.blue(color));
+        int border = Color.argb(96, Color.red(color), Color.green(color), Color.blue(color));
+        headerStateText.setVisibility(View.VISIBLE);
+        headerStateText.setText(label);
+        headerStateText.setTextColor(color);
+        headerStateText.setBackground(roundedBox(bg, border, 999));
+    }
+
+    private void performNativeHaptic(String kind) {
+        View target = rootLayout != null ? rootLayout : getWindow().getDecorView();
+        if (target == null) return;
+        if ("confirm".equals(kind)) {
+            int code = Build.VERSION.SDK_INT >= 30
+                    ? HapticFeedbackConstants.CONFIRM
+                    : HapticFeedbackConstants.LONG_PRESS;
+            target.performHapticFeedback(code);
+        } else if ("ping".equals(kind)) {
+            target.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        } else {
+            target.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        }
+    }
+
+    private void setServerSheetVisible(boolean visible, boolean animate) {
+        if (visible) {
+            setHelpSheetVisible(false, false);
+            refreshBatteryOptimizationUi();
+            serverSheet.setVisibility(View.VISIBLE);
+            if (animate) {
+                serverSheet.setAlpha(0f);
+                serverSheet.setTranslationY(dp(24));
+                serverSheet.animate()
+                        .alpha(1f)
+                        .translationY(0f)
+                        .setDuration(240)
+                        .setInterpolator(new OvershootInterpolator(0.85f))
+                        .start();
+            }
+        } else {
+            if (animate && serverSheet.getVisibility() == View.VISIBLE) {
+                serverSheet.animate()
+                        .alpha(0f)
+                        .translationY(dp(18))
+                        .setDuration(150)
+                    .withEndAction(() -> serverSheet.setVisibility(View.GONE))
+                    .start();
+            } else {
+                serverSheet.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    private void setHelpSheetVisible(boolean visible, boolean animate) {
+        if (helpSheet == null) return;
+        if (visible) {
+            setServerSheetVisible(false, false);
+            refreshBatteryOptimizationUi();
+            helpSheet.setVisibility(View.VISIBLE);
+            if (animate) {
+                helpSheet.setAlpha(0f);
+                helpSheet.setTranslationY(dp(24));
+                helpSheet.animate()
+                        .alpha(1f)
+                        .translationY(0f)
+                        .setDuration(240)
+                        .setInterpolator(new OvershootInterpolator(0.85f))
+                        .start();
+            }
+        } else {
+            if (animate && helpSheet.getVisibility() == View.VISIBLE) {
+                helpSheet.animate()
+                        .alpha(0f)
+                        .translationY(dp(18))
+                        .setDuration(150)
+                        .withEndAction(() -> helpSheet.setVisibility(View.GONE))
+                        .start();
+            } else {
+                helpSheet.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    private final TextureView.SurfaceTextureListener surfaceListener = new TextureView.SurfaceTextureListener() {
+        @Override
+        public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
+            if (!isWebSessionActive && !isConnecting && !scannerLocked) {
+                openCamera(width, height);
+            }
+        }
+
+        @Override
+        public void onSurfaceTextureSizeChanged(SurfaceTexture surface, int width, int height) {
+            configureTransform(width, height);
+        }
+
+        @Override
+        public boolean onSurfaceTextureDestroyed(SurfaceTexture surface) {
+            return true;
+        }
+
+        @Override
+        public void onSurfaceTextureUpdated(SurfaceTexture surface) {
+        }
+    };
+
+    private void startBackgroundThread() {
+        if (bgThread != null) return;
+        bgThread = new HandlerThread("OrbMainCameraBg");
+        bgThread.start();
+        bgHandler = new Handler(bgThread.getLooper());
+    }
+
+    private void stopBackgroundThread() {
+        if (bgThread == null) return;
+        bgThread.quitSafely();
+        try {
+            bgThread.join();
+        } catch (InterruptedException ignored) {
+        }
+        bgThread = null;
+        bgHandler = null;
+    }
+
+    private void selectCameraCharacteristics() throws CameraAccessException {
+        if (cameraManager == null) throw new CameraAccessException(CameraAccessException.CAMERA_ERROR);
+        String[] ids = cameraManager.getCameraIdList();
+        if (ids.length == 0) throw new CameraAccessException(CameraAccessException.CAMERA_ERROR);
+
+        cameraId = ids[0];
+        for (String id : ids) {
+            CameraCharacteristics chars = cameraManager.getCameraCharacteristics(id);
+            Integer facing = chars.get(CameraCharacteristics.LENS_FACING);
+            if (facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) {
+                cameraId = id;
+                break;
+            }
+        }
+
+        CameraCharacteristics chars = cameraManager.getCameraCharacteristics(cameraId);
+        StreamConfigurationMap map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+        if (map != null) {
+            Size[] yuvSizes = map.getOutputSizes(ImageFormat.YUV_420_888);
+            if (yuvSizes != null && yuvSizes.length > 0) {
+                yuvSize = pickTargetSize(yuvSizes, 640, 480);
+            }
+            Size[] texSizes = map.getOutputSizes(SurfaceTexture.class);
+            if (texSizes != null && texSizes.length > 0) {
+                previewSize = pickTargetSize(texSizes, 1280, 720);
+            }
+        }
+
+        Range<Integer>[] fpsRanges = chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+        chosenFpsRange = null;
+        if (fpsRanges != null) {
+            for (Range<Integer> r : fpsRanges) {
+                if (r.getLower() >= 60 && r.getUpper() >= 60) {
+                    chosenFpsRange = r;
+                    break;
+                }
+            }
+            if (chosenFpsRange == null) {
+                for (Range<Integer> r : fpsRanges) {
+                    if (r.getUpper() >= 60) {
+                        if (chosenFpsRange == null || r.getLower() > chosenFpsRange.getLower()) {
+                            chosenFpsRange = r;
+                        }
+                    }
+                }
+            }
+            if (chosenFpsRange == null && fpsRanges.length > 0) {
+                chosenFpsRange = fpsRanges[fpsRanges.length - 1];
+            }
+        }
+
+        Range<Integer> aeCompRange = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+        exposureCompValue = 0;
+        if (aeCompRange != null && aeCompRange.getLower() < 0) {
+            exposureCompValue = Math.max(aeCompRange.getLower(), -2);
+        }
+    }
+
+    private Size pickTargetSize(Size[] choices, int targetW, int targetH) {
+        Size best = choices[0];
+        int bestDiff = Integer.MAX_VALUE;
+        for (Size s : choices) {
+            if (s.getWidth() < 320 || s.getHeight() < 240) continue;
+            int diff = Math.abs(s.getWidth() - targetW) + Math.abs(s.getHeight() - targetH);
+            if (diff < bestDiff) {
+                bestDiff = diff;
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    private void openCamera(int viewW, int viewH) {
+        if (cameraDevice != null || isWebSessionActive || isConnecting || scannerLocked) return;
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return;
+        try {
+            selectCameraCharacteristics();
+            configureTransform(viewW, viewH);
+
+            imageReader = ImageReader.newInstance(
+                    yuvSize.getWidth(), yuvSize.getHeight(),
+                    ImageFormat.YUV_420_888, 3);
+            imageReader.setOnImageAvailableListener(onImageAvailable, bgHandler);
+
+            cameraManager.openCamera(cameraId, new CameraDevice.StateCallback() {
+                @Override
+                public void onOpened(CameraDevice camera) {
+                    cameraDevice = camera;
+                    if (isWebSessionActive || scannerLocked) {
+                        closeCamera();
+                        return;
+                    }
+                    startPreviewSession();
+                }
+
+                @Override
+                public void onDisconnected(CameraDevice camera) {
+                    camera.close();
+                    if (cameraDevice == camera) cameraDevice = null;
+                }
+
+                @Override
+                public void onError(CameraDevice camera, int error) {
+                    camera.close();
+                    if (cameraDevice == camera) cameraDevice = null;
+                    uiHandler.post(() -> {
+                        if (!isWebSessionActive) {
+                            scannerHintText.setText("Camera unavailable — enter host address below.");
+                        }
+                    });
+                }
+            }, bgHandler);
+        } catch (CameraAccessException | SecurityException e) {
+            scannerHintText.setText("Camera unavailable — enter host address below.");
+        }
+    }
+
+    private void startPreviewSession() {
+        try {
+            SurfaceTexture texture = previewView.getSurfaceTexture();
+            if (texture == null || cameraDevice == null || imageReader == null) return;
+            texture.setDefaultBufferSize(previewSize.getWidth(), previewSize.getHeight());
+            Surface previewSurface = new Surface(texture);
+            Surface readerSurface = imageReader.getSurface();
+
+            previewRequestBuilder = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+            previewRequestBuilder.addTarget(previewSurface);
+            previewRequestBuilder.addTarget(readerSurface);
+
+            cameraDevice.createCaptureSession(
+                    Arrays.asList(previewSurface, readerSurface),
+                    new CameraCaptureSession.StateCallback() {
+                        @Override
+                        public void onConfigured(CameraCaptureSession session) {
+                            if (cameraDevice == null) return;
+                            captureSession = session;
+                            applyCaptureSettings();
+                        }
+
+                        @Override
+                        public void onConfigureFailed(CameraCaptureSession session) {
+                            uiHandler.post(() -> scannerHintText.setText(
+                                    "Could not start high-speed viewfinder — try Enter Address."));
+                        }
+                    }, bgHandler);
+        } catch (CameraAccessException ignored) {
+        }
+    }
+
+    private void applyCaptureSettings() {
+        if (captureSession == null || previewRequestBuilder == null) return;
+        try {
+            previewRequestBuilder.set(CaptureRequest.CONTROL_AF_MODE,
+                    CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+            previewRequestBuilder.set(CaptureRequest.CONTROL_AE_ANTIBANDING_MODE,
+                    CaptureRequest.CONTROL_AE_ANTIBANDING_MODE_OFF);
+            if (chosenFpsRange != null) {
+                previewRequestBuilder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, chosenFpsRange);
+            }
+            if (exposureCompValue != 0) {
+                previewRequestBuilder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, exposureCompValue);
+            }
+            previewRequestBuilder.set(CaptureRequest.FLASH_MODE,
+                    torchOn ? CaptureRequest.FLASH_MODE_TORCH : CaptureRequest.FLASH_MODE_OFF);
+            captureSession.setRepeatingRequest(previewRequestBuilder.build(), null, bgHandler);
+        } catch (CameraAccessException ignored) {
+        }
+    }
+
+    private void toggleTorch() {
+        torchOn = !torchOn;
+        torchBtn.setText(torchOn ? "Flashlight On" : "Flashlight");
+        torchBtn.setBackground(roundedBox(
+                torchOn ? Color.argb(65, 10, 132, 255) : COLOR_SURFACE,
+                torchOn ? COLOR_BLUE : COLOR_HAIRLINE_STRONG,
+                999));
+        applyCaptureSettings();
+    }
+
+    private void closeCamera() {
+        if (captureSession != null) {
+            try { captureSession.close(); } catch (Exception ignored) {}
+            captureSession = null;
+        }
+        if (cameraDevice != null) {
+            try { cameraDevice.close(); } catch (Exception ignored) {}
+            cameraDevice = null;
+        }
+        if (imageReader != null) {
+            try { imageReader.close(); } catch (Exception ignored) {}
+            imageReader = null;
+        }
+        prevU = null;
+        prevV = null;
+        temporalHistory.clear();
+    }
+
+    private void configureTransform(int viewW, int viewH) {
+        if (previewView == null || previewSize == null || viewW == 0 || viewH == 0) return;
+        Matrix matrix = new Matrix();
+        RectF viewRect = new RectF(0, 0, viewW, viewH);
+        RectF bufferRect = new RectF(0, 0, previewSize.getHeight(), previewSize.getWidth());
+        float cx = viewRect.centerX();
+        float cy = viewRect.centerY();
+        bufferRect.offset(cx - bufferRect.centerX(), cy - bufferRect.centerY());
+        matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.FILL);
+        float scale = Math.max(
+                (float) viewH / previewSize.getHeight(),
+                (float) viewW / previewSize.getWidth());
+        matrix.postScale(scale, scale, cx, cy);
+        previewView.setTransform(matrix);
+    }
+
+    private final ImageReader.OnImageAvailableListener onImageAvailable = reader -> {
+        Image image = reader.acquireLatestImage();
+        if (image == null) return;
+        try {
+            if (scannerLocked || isWebSessionActive) return;
+            processYuvFrame(image);
+        } finally {
+            image.close();
+        }
+    };
+
+    private void processYuvFrame(Image image) {
+        Image.Plane[] planes = image.getPlanes();
+        if (planes.length < 3) return;
+
+        int uvW = image.getWidth() / 2;
+        int uvH = image.getHeight() / 2;
+        int roi = OpticalOrbCodec.ROI_SIZE;
+        int crop = Math.min(uvW, uvH);
+        int startX = (uvW - crop) / 2;
+        int startY = (uvH - crop) / 2;
+
+        Image.Plane uPlane = planes[1];
+        Image.Plane vPlane = planes[2];
+        ByteBuffer uBuf = uPlane.getBuffer();
+        ByteBuffer vBuf = vPlane.getBuffer();
+        int uRowStride = uPlane.getRowStride();
+        int uPixStride = uPlane.getPixelStride();
+        int vRowStride = vPlane.getRowStride();
+        int vPixStride = vPlane.getPixelStride();
+
+        int len = roi * roi;
+        byte[] currU = new byte[len];
+        byte[] currV = new byte[len];
+
+        for (int ry = 0; ry < roi; ry++) {
+            int sy = startY + ((ry * crop) / roi);
+            int uRowOff = sy * uRowStride;
+            int vRowOff = sy * vRowStride;
+            int dstRow = ry * roi;
+            for (int rx = 0; rx < roi; rx++) {
+                int sx = startX + ((rx * crop) / roi);
+                currU[dstRow + rx] = uBuf.get(uRowOff + sx * uPixStride);
+                currV[dstRow + rx] = vBuf.get(vRowOff + sx * vPixStride);
+            }
+        }
+
+        if (prevU != null && prevV != null) {
+            for (int i = 0; i < len; i++) {
+                int du = (currU[i] & 0xFF) - (prevU[i] & 0xFF);
+                int dv = (currV[i] & 0xFF) - (prevV[i] & 0xFF);
+                diffRoi[i] = 2.0f * dv + 1.2f * du;
+            }
+
+            OpticalOrbCodec.DiffDecodeResult res = OpticalOrbCodec.decodeFromDiffRoi(diffRoi, roi);
+            reticleView.setOpticalEnergy(res.energy);
+
+            if (res.decoded != null) {
+                onOrbDecoded(res.decoded);
+                return;
+            }
+
+            if (res.samples != null && res.energy > 0.22f) {
+                temporalHistory.add(res.samples);
+                if (temporalHistory.size() > 5) temporalHistory.remove(0);
+                if (temporalHistory.size() >= 3) {
+                    float[] acc = new float[res.samples.length];
+                    float[] ref = temporalHistory.get(0);
+                    for (float[] s : temporalHistory) {
+                        float dot = 0f;
+                        for (int k = 0; k < acc.length; k++) dot += ref[k] * s[k];
+                        float sign = dot >= 0f ? 1f : -1f;
+                        for (int k = 0; k < acc.length; k++) acc[k] += s[k] * sign;
+                    }
+                    OpticalOrbCodec.DecodedOrb accDecoded = OpticalOrbCodec.decodeFromSampledMatrix(acc);
+                    if (accDecoded != null) {
+                        onOrbDecoded(accDecoded);
+                        return;
+                    }
+                }
+            }
+        }
+
+        prevU = currU;
+        prevV = currV;
+    }
+
+    private void onOrbDecoded(OpticalOrbCodec.DecodedOrb decoded) {
+        if (scannerLocked) return;
+        scannerLocked = true;
+        uiHandler.post(() -> {
+            torchOn = false;
+            torchBtn.setText("Flashlight");
+            closeCamera();
+            reticleView.triggerLocked();
+            performNativeHaptic("confirm");
+            scannerHintText.setText("Orb verified · connecting…");
+            pairingLockText.setText("Orb verified · connecting to host…");
+            pairingLockCard.setVisibility(View.VISIBLE);
+            pairingLockCard.setAlpha(0f);
+            pairingLockCard.animate().alpha(1f).setDuration(180).start();
+            uiHandler.postDelayed(() -> connect(decoded.serverUrl, decoded.oobToken), 260);
+        });
     }
 
     private void ensureNotificationPermission() {
@@ -260,17 +1478,24 @@ public final class MainActivity extends Activity {
     private void refreshBatteryOptimizationUi() {
         boolean ignored = isBatteryOptimizationIgnored();
         String label = ignored
-                ? "Background Audio: Unrestricted ✓"
+                ? "Background Play: Active ✓"
                 : "Allow Background Play (Screen Off)";
-        int bg = ignored ? Color.argb(48, 34, 197, 94) : Color.argb(48, 245, 158, 11);
-        int border = ignored ? COLOR_LIVE : COLOR_WARN;
+        int bg = ignored ? Color.argb(42, 48, 209, 88) : Color.argb(42, 255, 159, 10);
+        int border = ignored ? COLOR_GREEN : COLOR_AMBER;
         if (batteryOptSheetBtn != null) {
             batteryOptSheetBtn.setText(label);
             batteryOptSheetBtn.setBackground(roundedBox(bg, border, 999));
         }
-        if (onboardBgBtn != null) {
-            onboardBgBtn.setText(label);
-            onboardBgBtn.setBackground(roundedBox(bg, border, 999));
+        if (helpBatteryBtn != null) {
+            helpBatteryBtn.setText(label);
+            helpBatteryBtn.setBackground(roundedBox(bg, border, 999));
+        }
+        if (headerActionBtn != null) {
+            boolean warnSetting = isWebSessionActive && !ignored;
+            headerActionBtn.setBackground(roundedBox(
+                    COLOR_SURFACE,
+                    warnSetting ? COLOR_AMBER : COLOR_HAIRLINE_STRONG,
+                    999));
         }
     }
 
@@ -295,7 +1520,8 @@ public final class MainActivity extends Activity {
         String saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE).getString(SERVER_KEY, "");
         Uri host = Uri.parse(saved);
         if (!("http".equals(url.getScheme()) || "https".equals(url.getScheme()))
-                || url.getHost() == null || !url.getHost().equalsIgnoreCase(host.getHost())
+                || url.getHost() == null || host.getHost() == null
+                || !url.getHost().equalsIgnoreCase(host.getHost())
                 || url.getPort() != host.getPort() || !"/download/android.apk".equals(url.getPath())
                 || expectedSha256 == null || !expectedSha256.matches("(?i)[0-9a-f]{64}")) {
             Toast.makeText(this, "Update source could not be verified.", Toast.LENGTH_LONG).show();
@@ -357,7 +1583,7 @@ public final class MainActivity extends Activity {
             } finally {
                 connection.disconnect();
             }
-            Toast.makeText(this, "Download verified. Confirm the Android install prompt.", Toast.LENGTH_LONG).show();
+            runOnUiThread(() -> Toast.makeText(this, "Download verified. Confirm the Android install prompt.", Toast.LENGTH_LONG).show());
         } catch (Exception error) {
             if (sessionId >= 0) getPackageManager().getPackageInstaller().abandonSession(sessionId);
             runOnUiThread(() -> {
@@ -366,641 +1592,6 @@ public final class MainActivity extends Activity {
                         "window.soundbeamUpdateFailed && window.soundbeamUpdateFailed()", null);
             });
         }
-    }
-
-    private void buildInterface() {
-        rootContainer = new FrameLayout(this);
-        rootContainer.setBackgroundColor(COLOR_BG);
-
-        mainScreen = buildMainScreen();
-        onboardingScreen = buildOnboardingScreen();
-        onboardingScreen.setVisibility(View.GONE);
-
-        rootContainer.addView(mainScreen, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT));
-        rootContainer.addView(onboardingScreen, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT));
-
-        setContentView(rootContainer);
-    }
-
-    private LinearLayout buildMainScreen() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(COLOR_BG);
-
-        // Clean Liquid Glass top bar (title + status pill only)
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(16), dp(12), dp(16), dp(10));
-
-        TextView title = new TextView(this);
-        title.setText("SoundBeam");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(21);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        title.setOnLongClickListener(v -> {
-            setServerSheetVisible(serverSheet.getVisibility() != View.VISIBLE, true);
-            return true;
-        });
-        header.addView(title);
-
-        LinearLayout statusPill = new LinearLayout(this);
-        statusPill.setOrientation(LinearLayout.HORIZONTAL);
-        statusPill.setGravity(Gravity.CENTER_VERTICAL);
-        statusPill.setPadding(dp(12), dp(6), dp(12), dp(6));
-        statusPill.setBackground(roundedBox(COLOR_GLASS, COLOR_GLASS_STROKE, 999));
-
-        statusDot = new View(this);
-        statusDot.setBackground(circleDrawable(COLOR_MUTED));
-        LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(dp(8), dp(8));
-        dotParams.setMargins(0, 0, dp(7), 0);
-        statusPill.addView(statusDot, dotParams);
-
-        statusBadge = new TextView(this);
-        statusBadge.setText("Idle");
-        statusBadge.setTextColor(COLOR_MUTED);
-        statusBadge.setTextSize(12);
-        statusBadge.setTypeface(null, android.graphics.Typeface.BOLD);
-        statusPill.addView(statusBadge);
-        header.addView(statusPill);
-        root.addView(header);
-
-        // Center stage
-        stageContainer = new FrameLayout(this);
-        stageContainer.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        listenerView = new WebView(this);
-        listenerView.setBackgroundColor(COLOR_BG);
-        listenerView.getSettings().setJavaScriptEnabled(true);
-        listenerView.getSettings().setDomStorageEnabled(true);
-        listenerView.getSettings().setUseWideViewPort(true);
-        listenerView.getSettings().setLoadWithOverviewMode(true);
-        listenerView.getSettings().setSupportZoom(false);
-        listenerView.getSettings().setMediaPlaybackRequiresUserGesture(false);
-        listenerView.setHorizontalScrollBarEnabled(false);
-        listenerView.addJavascriptInterface(new SoundBeamJsBridge(), "SoundBeamBridge");
-        listenerView.setVisibility(View.GONE);
-        listenerView.setWebChromeClient(new WebChromeClient());
-        listenerView.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                if ("about:blank".equals(url)) return;
-                setConnectionVisual("connected", "Linked");
-                statusText.setText("Connected to laptop.");
-                emptyStateCard.setVisibility(View.GONE);
-                listenerView.setVisibility(View.VISIBLE);
-                listenerView.setAlpha(0f);
-                listenerView.animate().alpha(1f).setDuration(240).start();
-                setServerSheetVisible(false, true);
-            }
-
-            @Override
-            public void onReceivedError(
-                    WebView view,
-                    WebResourceRequest request,
-                    WebResourceError error) {
-                if (request.isForMainFrame()) {
-                    stopKeepAliveService();
-                    setConnectionVisual("error", "Unreachable");
-                    statusText.setText("Cannot reach the saved host. Check that both devices are on Wi-Fi, then scan a new Orb.");
-                    if (emptyStatusText != null) {
-                        emptyStatusText.setText("Could not reach the desktop. Check the Wi-Fi connection and scan a new Orb.");
-                        emptyStatusText.setVisibility(View.VISIBLE);
-                    }
-                    listenerView.setVisibility(View.GONE);
-                    emptyStateCard.setVisibility(View.VISIBLE);
-                    setServerSheetVisible(false, true);
-                }
-            }
-        });
-        stageContainer.addView(listenerView, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT));
-
-        emptyStateCard = buildEmptyStateCard();
-        stageContainer.addView(emptyStateCard, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT));
-
-        serverSheet = buildServerSheet();
-        serverSheet.setVisibility(View.GONE);
-        FrameLayout.LayoutParams sheetParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM);
-        sheetParams.setMargins(dp(12), dp(12), dp(12), dp(12));
-        stageContainer.addView(serverSheet, sheetParams);
-
-        root.addView(stageContainer);
-
-        // Keep the disconnected action simple. Advanced server recovery is available from a long-press on the title.
-        LinearLayout dockWrap = new LinearLayout(this);
-        dockWrap.setOrientation(LinearLayout.HORIZONTAL);
-        dockWrap.setGravity(Gravity.CENTER_VERTICAL);
-        dockWrap.setPadding(dp(10), dp(8), dp(10), dp(10));
-        dockWrap.setBackground(roundedBox(COLOR_GLASS_DOCK, COLOR_GLASS_STROKE, 26));
-        LinearLayout.LayoutParams dockParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        dockParams.setMargins(dp(12), dp(4), dp(12), dp(12));
-        dockWrap.setLayoutParams(dockParams);
-
-        navScanBtn = pillButton("Scan Orb", COLOR_ACCENT, Color.argb(90, 255, 255, 255));
-        LinearLayout.LayoutParams scanParams = new LinearLayout.LayoutParams(0, dp(44), 1.25f);
-        scanParams.setMargins(0, 0, dp(8), 0);
-        navScanBtn.setLayoutParams(scanParams);
-        navScanBtn.setOnClickListener(v -> startOrbScanner());
-        dockWrap.addView(navScanBtn);
-
-        root.addView(dockWrap);
-        return root;
-    }
-
-    private ScrollView buildEmptyStateCard() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-
-        LinearLayout container = new LinearLayout(this);
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setGravity(Gravity.CENTER);
-        container.setPadding(dp(18), dp(16), dp(18), dp(16));
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setPadding(dp(22), dp(24), dp(22), dp(22));
-        card.setBackground(roundedBox(COLOR_GLASS, COLOR_GLASS_STROKE, 28));
-
-        TextView heading = new TextView(this);
-        heading.setText("Connect your phone");
-        heading.setTextColor(Color.WHITE);
-        heading.setTextSize(22);
-        heading.setGravity(Gravity.CENTER);
-        heading.setTypeface(null, android.graphics.Typeface.BOLD);
-        card.addView(heading);
-
-        TextView body = new TextView(this);
-        body.setText("Scan the temporary Orb displayed in SoundBeam on your desktop.");
-        body.setTextColor(COLOR_MUTED);
-        body.setTextSize(14);
-        body.setGravity(Gravity.CENTER);
-        body.setLineSpacing(dp(4), 1f);
-        body.setPadding(0, dp(8), 0, dp(10));
-        card.addView(body);
-
-        TextView wifiNote = new TextView(this);
-        wifiNote.setText("Your phone and desktop need to be on the same Wi-Fi network.");
-        wifiNote.setTextColor(COLOR_MUTED);
-        wifiNote.setTextSize(12);
-        wifiNote.setGravity(Gravity.CENTER);
-        wifiNote.setPadding(0, 0, 0, dp(18));
-        card.addView(wifiNote);
-
-        emptyStatusText = new TextView(this);
-        emptyStatusText.setText("");
-        emptyStatusText.setTextColor(Color.rgb(253, 186, 116));
-        emptyStatusText.setTextSize(12);
-        emptyStatusText.setGravity(Gravity.CENTER);
-        emptyStatusText.setPadding(0, 0, 0, dp(12));
-        emptyStatusText.setVisibility(View.GONE);
-        card.addView(emptyStatusText);
-
-        Button scanCta = pillButton("Open Particle Orb Scanner", COLOR_ACCENT, Color.argb(95, 255, 255, 255));
-        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
-        p1.setMargins(0, 0, 0, dp(10));
-        scanCta.setLayoutParams(p1);
-        scanCta.setOnClickListener(v -> startOrbScanner());
-        card.addView(scanCta);
-
-        container.addView(card, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        scroll.addView(container);
-        return scroll;
-    }
-
-    private LinearLayout buildServerSheet() {
-        LinearLayout sheet = new LinearLayout(this);
-        sheet.setOrientation(LinearLayout.VERTICAL);
-        sheet.setPadding(dp(18), dp(16), dp(18), dp(16));
-        sheet.setBackground(roundedBox(COLOR_GLASS_DOCK, Color.argb(140, 56, 189, 248), 24));
-        sheet.setElevation(dp(14));
-
-        LinearLayout topRow = new LinearLayout(this);
-        topRow.setOrientation(LinearLayout.HORIZONTAL);
-        topRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView label = new TextView(this);
-        label.setText("Server & Background Audio");
-        label.setTextColor(Color.WHITE);
-        label.setTextSize(15);
-        label.setTypeface(null, android.graphics.Typeface.BOLD);
-        label.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        topRow.addView(label);
-
-        Button closeBtn = pillButton("Close", Color.TRANSPARENT, COLOR_GLASS_STROKE);
-        closeBtn.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)));
-        closeBtn.setOnClickListener(v -> setServerSheetVisible(false, true));
-        topRow.addView(closeBtn);
-        sheet.addView(topRow);
-
-        serverInput = new EditText(this);
-        serverInput.setSingleLine(true);
-        serverInput.setHint("http://192.168.1.10:3000");
-        serverInput.setHintTextColor(Color.rgb(100, 116, 139));
-        serverInput.setTextColor(Color.WHITE);
-        serverInput.setPadding(dp(14), dp(10), dp(14), dp(10));
-        serverInput.setBackground(roundedBox(COLOR_BG, COLOR_GLASS_STROKE, 14));
-        serverInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        serverInput.setImeOptions(EditorInfo.IME_ACTION_GO);
-        serverInput.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
-                connect(serverInput.getText().toString(), null);
-                return true;
-            }
-            return false;
-        });
-        LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(46));
-        inputParams.setMargins(0, dp(10), 0, dp(10));
-        sheet.addView(serverInput, inputParams);
-
-        LinearLayout actions = new LinearLayout(this);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-
-        Button connectButton = pillButton("Connect", COLOR_ACCENT, Color.argb(90, 255, 255, 255));
-        LinearLayout.LayoutParams connectParams = new LinearLayout.LayoutParams(0, dp(44), 1f);
-        connectParams.setMargins(0, 0, dp(8), 0);
-        connectButton.setLayoutParams(connectParams);
-        connectButton.setOnClickListener(view -> connect(serverInput.getText().toString(), null));
-        actions.addView(connectButton);
-
-        Button disconnectButton = pillButton("Disconnect", COLOR_GLASS_ELEVATED, COLOR_GLASS_STROKE);
-        disconnectButton.setLayoutParams(new LinearLayout.LayoutParams(0, dp(44), 1f));
-        disconnectButton.setOnClickListener(view -> disconnect());
-        actions.addView(disconnectButton);
-        sheet.addView(actions);
-
-        batteryOptSheetBtn = pillButton("Allow Background Play (Screen Off)", COLOR_GLASS_ELEVATED, COLOR_WARN);
-        LinearLayout.LayoutParams batParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
-        batParams.setMargins(0, dp(10), 0, 0);
-        batteryOptSheetBtn.setLayoutParams(batParams);
-        batteryOptSheetBtn.setOnClickListener(v -> requestBackgroundPermission());
-        sheet.addView(batteryOptSheetBtn);
-
-        statusText = new TextView(this);
-        statusText.setText("Enter the host LAN URL or use Scan Orb.");
-        statusText.setTextColor(Color.rgb(186, 230, 253));
-        statusText.setTextSize(12);
-        statusText.setPadding(0, dp(8), 0, 0);
-        sheet.addView(statusText);
-
-        return sheet;
-    }
-
-    private void setServerSheetVisible(boolean visible, boolean animate) {
-        if (visible) {
-            refreshBatteryOptimizationUi();
-            serverSheet.setVisibility(View.VISIBLE);
-            if (animate) {
-                serverSheet.setAlpha(0f);
-                serverSheet.setTranslationY(dp(24));
-                serverSheet.animate()
-                        .alpha(1f)
-                        .translationY(0f)
-                        .setDuration(240)
-                        .setInterpolator(new OvershootInterpolator(0.85f))
-                        .start();
-            }
-            navServerBtn.setBackground(roundedBox(COLOR_GLASS, COLOR_CYAN, 999));
-        } else {
-            if (animate && serverSheet.getVisibility() == View.VISIBLE) {
-                serverSheet.animate()
-                        .alpha(0f)
-                        .translationY(dp(18))
-                        .setDuration(150)
-                        .withEndAction(() -> serverSheet.setVisibility(View.GONE))
-                        .start();
-            } else {
-                serverSheet.setVisibility(View.GONE);
-            }
-            navServerBtn.setBackground(roundedBox(COLOR_GLASS_ELEVATED, COLOR_GLASS_STROKE, 999));
-        }
-    }
-
-    private ScrollView buildOnboardingScreen() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(COLOR_BG);
-
-        LinearLayout wrapper = new LinearLayout(this);
-        wrapper.setOrientation(LinearLayout.VERTICAL);
-        wrapper.setGravity(Gravity.CENTER_VERTICAL);
-        wrapper.setPadding(dp(18), dp(20), dp(18), dp(20));
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(22), dp(22), dp(22), dp(22));
-        card.setBackground(roundedBox(COLOR_GLASS, COLOR_GLASS_STROKE, 28));
-
-        LinearLayout topRow = new LinearLayout(this);
-        topRow.setOrientation(LinearLayout.HORIZONTAL);
-        topRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        onboardStepPill = new TextView(this);
-        onboardStepPill.setTextColor(Color.rgb(221, 214, 254));
-        onboardStepPill.setTextSize(12);
-        onboardStepPill.setTypeface(null, android.graphics.Typeface.BOLD);
-        onboardStepPill.setPadding(dp(12), dp(5), dp(12), dp(5));
-        onboardStepPill.setBackground(roundedBox(Color.argb(56, 124, 92, 255), COLOR_ACCENT, 999));
-        topRow.addView(onboardStepPill);
-
-        topRow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-
-        Button skipBtn = pillButton("Skip", Color.TRANSPARENT, COLOR_GLASS_STROKE);
-        skipBtn.setTextColor(COLOR_MUTED);
-        skipBtn.setOnClickListener(v -> finishOnboarding());
-        topRow.addView(skipBtn);
-        card.addView(topRow);
-
-        LinearLayout pipsRow = new LinearLayout(this);
-        pipsRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams pipsParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(5));
-        pipsParams.setMargins(0, dp(16), 0, dp(18));
-        pipsRow.setLayoutParams(pipsParams);
-
-        for (int i = 0; i < 3; i++) {
-            View pip = new View(this);
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-            if (i < 2) p.setMargins(0, 0, dp(8), 0);
-            pip.setLayoutParams(p);
-            stepPips[i] = pip;
-            pipsRow.addView(pip);
-        }
-        card.addView(pipsRow);
-
-        BreathingOrbView onboardOrb = new BreathingOrbView(this);
-        LinearLayout.LayoutParams orbParams = new LinearLayout.LayoutParams(dp(96), dp(96));
-        orbParams.gravity = Gravity.CENTER_HORIZONTAL;
-        orbParams.setMargins(0, 0, 0, dp(12));
-        card.addView(onboardOrb, orbParams);
-
-        onboardTitle = new TextView(this);
-        onboardTitle.setTextColor(Color.WHITE);
-        onboardTitle.setTextSize(22);
-        onboardTitle.setGravity(Gravity.CENTER);
-        onboardTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        card.addView(onboardTitle);
-
-        onboardBody = new TextView(this);
-        onboardBody.setTextColor(COLOR_MUTED);
-        onboardBody.setTextSize(14);
-        onboardBody.setGravity(Gravity.CENTER);
-        onboardBody.setLineSpacing(dp(4), 1f);
-        onboardBody.setPadding(0, dp(8), 0, dp(14));
-        card.addView(onboardBody);
-
-        onboardTipCard = new TextView(this);
-        onboardTipCard.setTextColor(Color.rgb(226, 232, 240));
-        onboardTipCard.setTextSize(13);
-        onboardTipCard.setLineSpacing(dp(4), 1f);
-        onboardTipCard.setPadding(dp(14), dp(14), dp(14), dp(14));
-        onboardTipCard.setBackground(roundedBox(Color.argb(130, 4, 6, 13), COLOR_GLASS_STROKE, 18));
-        card.addView(onboardTipCard);
-
-        onboardBgBtn = pillButton("Allow Background Play (Screen Off)", COLOR_GLASS_ELEVATED, COLOR_WARN);
-        LinearLayout.LayoutParams bgParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(46));
-        bgParams.setMargins(0, dp(14), 0, 0);
-        onboardBgBtn.setLayoutParams(bgParams);
-        onboardBgBtn.setOnClickListener(v -> requestBackgroundPermission());
-        card.addView(onboardBgBtn);
-
-        onboardScanBtn = pillButton("Open Particle Orb Scanner", COLOR_LIVE, Color.argb(120, 255, 255, 255));
-        onboardScanBtn.setTextColor(Color.rgb(5, 34, 16));
-        LinearLayout.LayoutParams scanOnboardParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
-        scanOnboardParams.setMargins(0, dp(10), 0, 0);
-        onboardScanBtn.setLayoutParams(scanOnboardParams);
-        onboardScanBtn.setOnClickListener(v -> startOrbScanner());
-        card.addView(onboardScanBtn);
-
-        LinearLayout footer = new LinearLayout(this);
-        footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        footerParams.setMargins(0, dp(18), 0, 0);
-        footer.setLayoutParams(footerParams);
-
-        onboardBackBtn = pillButton("← Back", COLOR_GLASS_ELEVATED, COLOR_GLASS_STROKE);
-        onboardBackBtn.setOnClickListener(v -> {
-            if (onboardStep > 0) showOnboardingScreen(onboardStep - 1, true);
-        });
-        footer.addView(onboardBackBtn);
-
-        footer.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-
-        onboardNextBtn = pillButton("Continue →", COLOR_ACCENT, Color.argb(90, 255, 255, 255));
-        onboardNextBtn.setOnClickListener(v -> {
-            if (onboardStep < 2) showOnboardingScreen(onboardStep + 1, true);
-            else finishOnboarding();
-        });
-        footer.addView(onboardNextBtn);
-        card.addView(footer);
-
-        wrapper.addView(card, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        scroll.addView(wrapper);
-        return scroll;
-    }
-
-    private void showOnboardingScreen(int step, boolean animate) {
-        onboardStep = step;
-        onboardingScreen.setVisibility(View.VISIBLE);
-        mainScreen.setVisibility(View.GONE);
-        refreshBatteryOptimizationUi();
-
-        onboardStepPill.setText("Step " + (step + 1) + " of 3");
-        for (int i = 0; i < 3; i++) {
-            stepPips[i].setBackground(roundedBox(
-                    i <= step ? COLOR_CYAN : Color.argb(48, 148, 163, 184),
-                    Color.TRANSPARENT, 999));
-        }
-
-        if (step == 0) {
-            onboardTitle.setText("Welcome to SoundBeam");
-            onboardBody.setText("Apple-inspired liquid glass audio streaming with synchronized breathing orbs.");
-            onboardTipCard.setText("• Two-way pairing & ping animations between laptop and phone\n• Personal Sound Tuning (Cinema IMAX, Crystal Voice, Deep Bass, Night Mode + Wide Stereo)\n• Multiple phones can use different tunings for the same movie");
-            onboardBgBtn.setVisibility(View.GONE);
-            onboardScanBtn.setVisibility(View.GONE);
-            onboardBackBtn.setVisibility(View.INVISIBLE);
-            onboardNextBtn.setText("Continue →");
-        } else if (step == 1) {
-            onboardTitle.setText("Keep Playing Screen-Off");
-            onboardBody.setText("Grant unrestricted background audio so movies never cut out when your screen locks.");
-            onboardTipCard.setText("Tap below to allow background battery & notification permissions. You can manage this anytime from the Server tab.");
-            onboardBgBtn.setVisibility(View.VISIBLE);
-            onboardScanBtn.setVisibility(View.GONE);
-            onboardBackBtn.setVisibility(View.VISIBLE);
-            onboardNextBtn.setText("Continue →");
-        } else {
-            onboardTitle.setText("Pair with Particle Orb Scan");
-            onboardBody.setText("Open SoundBeam on your Windows or Linux host on the same Wi-Fi and point the orb scanner at the swirling cloud.");
-            onboardTipCard.setText("1. Tap Open Particle Orb Scanner below (or Scan Orb in the bottom dock).\n2. The Camera2 YUV pipeline decodes the hidden OOB pairing payload.\n3. Switch to Sound Tuning anytime for bass, clarity, or Night Mode!");
-            onboardBgBtn.setVisibility(View.GONE);
-            onboardScanBtn.setVisibility(View.VISIBLE);
-            onboardBackBtn.setVisibility(View.VISIBLE);
-            onboardNextBtn.setText("Get Started →");
-        }
-
-        if (animate) {
-            onboardTitle.setAlpha(0f);
-            onboardTitle.setTranslationX(dp(18));
-            onboardBody.setAlpha(0f);
-            onboardBody.setTranslationX(dp(18));
-            onboardTipCard.setAlpha(0f);
-            onboardTipCard.setTranslationX(dp(18));
-
-            DecelerateInterpolator interp = new DecelerateInterpolator();
-            onboardTitle.animate().alpha(1f).translationX(0f).setDuration(220).setInterpolator(interp).start();
-            onboardBody.animate().alpha(1f).translationX(0f).setDuration(250).setInterpolator(interp).start();
-            onboardTipCard.animate().alpha(1f).translationX(0f).setDuration(280).setInterpolator(interp).start();
-        }
-    }
-
-    private void finishOnboarding() {
-        getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit().putBoolean(ONBOARDED_KEY, true).apply();
-        showMainScreen(true);
-    }
-
-    private void showMainScreen(boolean animate) {
-        onboardingScreen.setVisibility(View.GONE);
-        mainScreen.setVisibility(View.VISIBLE);
-        if (animate) {
-            mainScreen.setAlpha(0f);
-            mainScreen.setTranslationY(dp(12));
-            mainScreen.animate()
-                    .alpha(1f)
-                    .translationY(0f)
-                    .setDuration(280)
-                    .setInterpolator(new DecelerateInterpolator())
-                    .start();
-        }
-    }
-
-    private void setConnectionVisual(String state, String label) {
-        statusBadge.setText(label);
-        if (dotPulseAnimator != null) {
-            dotPulseAnimator.cancel();
-            dotPulseAnimator = null;
-        }
-        statusDot.setScaleX(1f);
-        statusDot.setScaleY(1f);
-        statusDot.setAlpha(1f);
-
-        int dotColor = COLOR_MUTED;
-        if (navScanBtn != null) {
-            boolean connected = "connected".equals(state);
-            navScanBtn.setVisibility(connected ? View.GONE : View.VISIBLE);
-            if (navScanBtn.getParent() instanceof View) {
-                ((View) navScanBtn.getParent()).setVisibility(connected ? View.GONE : View.VISIBLE);
-            }
-        }
-        if ("connected".equals(state)) {
-            dotColor = COLOR_LIVE;
-            statusBadge.setTextColor(Color.rgb(187, 247, 208));
-        } else if ("connecting".equals(state)) {
-            dotColor = COLOR_CYAN;
-            statusBadge.setTextColor(Color.rgb(186, 230, 253));
-        } else if ("error".equals(state)) {
-            dotColor = COLOR_WARN;
-            statusBadge.setTextColor(Color.rgb(253, 230, 138));
-        } else {
-            statusBadge.setTextColor(COLOR_MUTED);
-        }
-        statusDot.setBackground(circleDrawable(dotColor));
-
-        if ("connected".equals(state) || "connecting".equals(state)) {
-            dotPulseAnimator = ObjectAnimator.ofPropertyValuesHolder(
-                    statusDot,
-                    PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.45f, 1f),
-                    PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.45f, 1f),
-                    PropertyValuesHolder.ofFloat(View.ALPHA, 1f, 0.55f, 1f));
-            dotPulseAnimator.setDuration(1400);
-            dotPulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
-            dotPulseAnimator.start();
-        }
-    }
-
-    private Button pillButton(String text, int bgColor, int strokeColor) {
-        Button button = new Button(this);
-        button.setText(text);
-        button.setTextColor(Color.WHITE);
-        button.setAllCaps(false);
-        button.setTextSize(13);
-        button.setTypeface(null, android.graphics.Typeface.BOLD);
-        button.setPadding(dp(12), dp(6), dp(12), dp(6));
-        button.setBackground(roundedBox(bgColor, strokeColor, 999));
-        button.setOnTouchListener((v, event) -> {
-            int action = event.getActionMasked();
-            if (action == android.view.MotionEvent.ACTION_DOWN) {
-                v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90).start();
-            } else if (action == android.view.MotionEvent.ACTION_UP
-                    || action == android.view.MotionEvent.ACTION_CANCEL) {
-                v.animate().scaleX(1f).scaleY(1f).setDuration(200)
-                        .setInterpolator(new OvershootInterpolator(1.2f)).start();
-            }
-            return false;
-        });
-        return button;
-    }
-
-    private GradientDrawable roundedBox(int fillColor, int strokeColor, int radiusDp) {
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(fillColor);
-        gd.setCornerRadius(dp(radiusDp));
-        if (strokeColor != Color.TRANSPARENT) {
-            gd.setStroke(dp(1), strokeColor);
-        }
-        return gd;
-    }
-
-    private GradientDrawable circleDrawable(int color) {
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.OVAL);
-        gd.setColor(color);
-        return gd;
-    }
-
-    private String serverFromIntent(Intent intent) {
-        Uri data = intent == null ? null : intent.getData();
-        if (data == null) return null;
-        String scheme = data.getScheme();
-        if (!("soundbeam".equals(scheme) || "audiorelay".equals(scheme))
-                || !"join".equals(data.getHost())) {
-            return null;
-        }
-        return data.getQueryParameter("server");
-    }
-
-    private String deviceLabel() {
-        String model = Build.MODEL == null ? "" : Build.MODEL.trim();
-        String manufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.trim();
-        if (model.isEmpty()) return "Android Phone";
-        if (!manufacturer.isEmpty() && !model.toLowerCase().startsWith(manufacturer.toLowerCase())) {
-            return manufacturer + " " + model;
-        }
-        return model;
     }
 
     private void connect(String value, String oobToken) {
@@ -1020,10 +1611,8 @@ public final class MainActivity extends Activity {
         }
 
         ensureNotificationPermission();
-        if (emptyStatusText != null) {
-            emptyStatusText.setText("");
-            emptyStatusText.setVisibility(View.GONE);
-        }
+        isConnecting = true;
+        closeCamera();
 
         String origin = new Uri.Builder()
                 .scheme(scheme)
@@ -1031,8 +1620,7 @@ public final class MainActivity extends Activity {
                 .build()
                 .toString();
         serverInput.setText(origin);
-        SharedPreferences preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE);
-        preferences.edit().putString(SERVER_KEY, origin).apply();
+        getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit().putString(SERVER_KEY, origin).apply();
 
         Uri.Builder urlBuilder = Uri.parse(origin + "/join")
                 .buildUpon()
@@ -1044,22 +1632,76 @@ public final class MainActivity extends Activity {
             urlBuilder.appendQueryParameter("oobToken", oobToken.trim());
             urlBuilder.appendQueryParameter("pairing", "Orb Optical");
         }
-        String listenerUrl = urlBuilder.build().toString();
-        setConnectionVisual("connecting", "Pairing…");
-        statusText.setText("Connecting to laptop at " + origin + "…");
-        emptyStateCard.setVisibility(View.GONE);
-        listenerView.setVisibility(View.VISIBLE);
-        listenerView.loadUrl(listenerUrl);
+
+        setHeaderState("Pairing…", COLOR_BLUE);
+        sheetStatusText.setText("Connecting to " + origin + "…");
+        setServerSheetVisible(false, true);
+        listenerView.loadUrl(urlBuilder.build().toString());
     }
 
-    private void disconnect() {
+    private void disconnect(String reason) {
         stopKeepAliveService();
-        listenerView.stopLoading();
-        listenerView.loadUrl("about:blank");
-        listenerView.setVisibility(View.GONE);
-        emptyStateCard.setVisibility(View.VISIBLE);
-        setConnectionVisual("idle", "Disconnected");
-        statusText.setText("Disconnected.");
+        getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit().remove(SERVER_KEY).apply();
+        if (listenerView != null) {
+            listenerView.stopLoading();
+            listenerView.loadUrl("about:blank");
+        }
+        setServerSheetVisible(false, false);
+        sheetStatusText.setText("Enter the host LAN URL or point the camera at the host Orb.");
+        showScannerStage(reason);
+    }
+
+    private Button pillButton(String text, int bgColor, int strokeColor) {
+        Button button = new Button(this);
+        button.setText(text);
+        button.setTextColor(COLOR_LABEL);
+        button.setAllCaps(false);
+        button.setTextSize(13);
+        button.setTypeface(null, android.graphics.Typeface.BOLD);
+        button.setPadding(dp(14), dp(6), dp(14), dp(6));
+        button.setBackground(roundedBox(bgColor, strokeColor, 999));
+        button.setOnTouchListener((v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start();
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                v.animate().scaleX(1f).scaleY(1f).setDuration(200)
+                        .setInterpolator(new OvershootInterpolator(1.1f)).start();
+            }
+            return false;
+        });
+        return button;
+    }
+
+    private GradientDrawable roundedBox(int fillColor, int strokeColor, int radiusDp) {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(fillColor);
+        gd.setCornerRadius(dp(radiusDp));
+        if (strokeColor != Color.TRANSPARENT) {
+            gd.setStroke(dp(1), strokeColor);
+        }
+        return gd;
+    }
+
+    private String serverFromIntent(Intent intent) {
+        Uri data = intent == null ? null : intent.getData();
+        if (data == null) return null;
+        String scheme = data.getScheme();
+        if (!("soundbeam".equals(scheme) || "audiorelay".equals(scheme))
+                || !"join".equals(data.getHost())) {
+            return null;
+        }
+        return data.getQueryParameter("server");
+    }
+
+    private String deviceLabel() {
+        String model = Build.MODEL == null ? "" : Build.MODEL.trim();
+        String manufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.trim();
+        if (model.isEmpty()) return "Android Phone";
+        if (!manufacturer.isEmpty() && !model.toLowerCase(Locale.ROOT).startsWith(manufacturer.toLowerCase(Locale.ROOT))) {
+            return manufacturer + " " + model;
+        }
+        return model;
     }
 
     private int dp(int value) {
@@ -1068,17 +1710,20 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (helpSheet != null && helpSheet.getVisibility() == View.VISIBLE) {
+            setHelpSheetVisible(false, true);
+            return;
+        }
         if (serverSheet != null && serverSheet.getVisibility() == View.VISIBLE) {
             setServerSheetVisible(false, true);
             return;
         }
-        if (onboardingScreen != null && onboardingScreen.getVisibility() == View.VISIBLE) {
-            if (onboardStep > 0) {
-                showOnboardingScreen(onboardStep - 1, true);
-                return;
-            }
+        if (onboardingStage != null && onboardingStage.getVisibility() == View.VISIBLE && onboardStep > 1) {
+            onboardStep -= 1;
+            refreshOnboardingStepUi();
+            return;
         }
-        if (listenerView != null && listenerView.canGoBack()) {
+        if (listenerView != null && listenerView.getVisibility() == View.VISIBLE && listenerView.canGoBack()) {
             listenerView.goBack();
             return;
         }
@@ -1091,11 +1736,10 @@ public final class MainActivity extends Activity {
             unregisterReceiver(disconnectReceiver);
         } catch (IllegalArgumentException ignored) {
         }
+        closeCamera();
+        stopBackgroundThread();
         stopKeepAliveService();
         updateExecutor.shutdownNow();
-        if (dotPulseAnimator != null) {
-            dotPulseAnimator.cancel();
-        }
         if (listenerView != null) {
             listenerView.destroy();
         }
@@ -1103,56 +1747,103 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * Native 60fps Liquid Glass breathing particle orb for empty-state & onboarding.
+     * Circular Apple-inspired viewfinder reticle with chrominance energy halo and
+     * synchronized emerald lock-on confirmation wave.
      */
-    private static final class BreathingOrbView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final class InlineOrbReticleView extends View {
+        private final Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint clearPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private float phase = 0f;
-        private long lastMs = System.currentTimeMillis();
+        private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint wavePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        BreathingOrbView(Context context) {
+        private long lastDrawMs = System.currentTimeMillis();
+        private float phase = 0f;
+        private volatile float opticalEnergy = 0f;
+        private float smoothEnergy = 0f;
+        private volatile boolean locked = false;
+        private long lockedAtMs = 0L;
+
+        InlineOrbReticleView(Context context) {
             super(context);
+            setLayerType(LAYER_TYPE_SOFTWARE, null);
+            maskPaint.setColor(Color.argb(182, 6, 7, 10));
+            clearPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
             ringPaint.setStyle(Paint.Style.STROKE);
+            glowPaint.setStyle(Paint.Style.STROKE);
+            wavePaint.setStyle(Paint.Style.STROKE);
+        }
+
+        void setOpticalEnergy(float energy) {
+            opticalEnergy = Math.max(0f, Math.min(1f, energy));
+        }
+
+        void triggerLocked() {
+            locked = true;
+            lockedAtMs = System.currentTimeMillis();
+            opticalEnergy = 1f;
+            postInvalidateOnAnimation();
+        }
+
+        void reset() {
+            locked = false;
+            lockedAtMs = 0L;
+            opticalEnergy = 0f;
+            smoothEnergy = 0f;
+            postInvalidateOnAnimation();
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             long now = System.currentTimeMillis();
-            float dt = Math.min(0.05f, Math.max(0.001f, (now - lastMs) / 1000f));
-            lastMs = now;
-            phase += dt * 1.9f;
+            float dt = Math.min(0.05f, Math.max(0.001f, (now - lastDrawMs) / 1000f));
+            lastDrawMs = now;
+            phase += dt * (locked ? 5.2f : 2.1f);
+            smoothEnergy += (opticalEnergy - smoothEnergy) * Math.min(1f, dt * 8f);
 
-            float cx = getWidth() * 0.5f;
-            float cy = getHeight() * 0.5f;
-            float baseR = Math.min(getWidth(), getHeight()) * 0.34f;
-            float breath = (float) Math.sin(phase) * (baseR * 0.08f);
-            float r = baseR + breath;
+            int w = getWidth();
+            int h = getHeight();
+            if (w <= 0 || h <= 0) return;
 
-            paint.setShader(new RadialGradient(
-                    cx - r * 0.25f, cy - r * 0.25f, r * 1.6f,
-                    new int[]{Color.argb(200, 56, 189, 248), Color.argb(145, 124, 92, 255), Color.TRANSPARENT},
-                    new float[]{0f, 0.55f, 1f},
-                    Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, r * 1.45f, paint);
-            paint.setShader(null);
+            float baseRadius = Math.min(w, h) * 0.34f;
+            float breath = (float) Math.sin(phase) * (baseRadius * 0.022f);
+            float radius = baseRadius + breath + (smoothEnergy * baseRadius * 0.03f);
+            float cx = w * 0.5f;
+            float cy = h * 0.45f;
 
-            ringPaint.setColor(Color.argb(115, 255, 255, 255));
-            ringPaint.setStrokeWidth(2.4f);
-            canvas.drawCircle(cx, cy, r, ringPaint);
+            canvas.drawRect(0, 0, w, h, maskPaint);
+            canvas.drawCircle(cx, cy, radius, clearPaint);
 
-            // Orbiting particle cloud points
-            int count = 36;
-            for (int i = 0; i < count; i++) {
-                double ang = phase * 0.5 + (i * Math.PI * 2.0 / count);
-                double wobble = 0.68 + 0.22 * Math.sin(phase * 1.3 + i * 1.7);
-                float px = cx + (float) (Math.cos(ang) * r * wobble);
-                float py = cy + (float) (Math.sin(ang * 1.15) * r * wobble);
-                paint.setColor(i % 2 == 0
-                        ? Color.argb(205, 56, 189, 248)
-                        : Color.argb(190, 167, 139, 250));
-                canvas.drawCircle(px, py, 3.2f + (i % 3), paint);
+            float haloR = radius + baseRadius * (0.055f + smoothEnergy * 0.045f);
+            int glowColor = locked
+                    ? Color.argb(215, 48, 209, 88)
+                    : Color.argb((int) (80 + smoothEnergy * 145), 10, 132, 255);
+            glowPaint.setColor(glowColor);
+            glowPaint.setStrokeWidth(5f + smoothEnergy * 7f);
+            canvas.drawCircle(cx, cy, haloR, glowPaint);
+
+            int[] colors = locked
+                    ? new int[]{Color.rgb(48, 209, 88), Color.rgb(56, 204, 255), Color.rgb(48, 209, 88)}
+                    : new int[]{Color.rgb(10, 132, 255), Color.rgb(56, 204, 255), Color.rgb(130, 150, 255), Color.rgb(10, 132, 255)};
+            SweepGradient sweep = new SweepGradient(cx, cy, colors, null);
+            Matrix m = new Matrix();
+            m.setRotate((phase * 44f) % 360f, cx, cy);
+            sweep.setLocalMatrix(m);
+            ringPaint.setShader(sweep);
+            ringPaint.setStrokeWidth(locked ? 9f : 5.5f + smoothEnergy * 3.5f);
+            canvas.drawCircle(cx, cy, radius, ringPaint);
+
+            if (locked && lockedAtMs > 0) {
+                float wt = Math.min(1f, (now - lockedAtMs) / 720f);
+                if (wt < 1f) {
+                    float ease = 1f - (1f - wt) * (1f - wt) * (1f - wt);
+                    float maxDist = (float) Math.hypot(w, h) * 0.72f;
+                    float wr = radius + ease * (maxDist - radius);
+                    wavePaint.setColor(Color.argb((int) ((1f - wt) * 190), 48, 209, 88));
+                    wavePaint.setStrokeWidth(Math.max(2f, 8f * (1f - wt)));
+                    canvas.drawCircle(cx, cy, wr, wavePaint);
+                }
             }
 
             postInvalidateOnAnimation();

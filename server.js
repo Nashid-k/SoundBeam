@@ -76,8 +76,10 @@ function readAndroidVersion() {
 }
 
 function resolveDownloadOrigin(req) {
-  const requestHost = req.get("host") || "";
-  const protocol = req.protocol === "https" ? "https:" : "http:";
+  const forwardedHost = (req.get("x-forwarded-host") || "").split(",")[0].trim();
+  const forwardedProto = (req.get("x-forwarded-proto") || "").split(",")[0].trim();
+  const requestHost = forwardedHost || req.get("host") || "";
+  const protocol = (forwardedProto || req.protocol) === "https" ? "https:" : "http:";
   let parsed;
   try { parsed = new URL(`${protocol}//${requestHost}`); } catch (_) { parsed = null; }
   const loopback = !parsed || ["localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]"].includes(parsed.hostname);
@@ -91,16 +93,28 @@ function resolveDownloadOrigin(req) {
   return parsed ? parsed.origin : `http://localhost:${server.address()?.port || 3000}`;
 }
 
-app.get("/api/download-info", (_req, res) => {
+app.get("/api/download-info", (req, res) => {
   res.set("Cache-Control", "no-store");
   const apkPath = resolveApkPath();
   const version = readAndroidVersion();
-  if (!apkPath) return res.json({ available: false, ...version });
+  const origin = resolveDownloadOrigin(req);
+  const setupUrl = new URL("/android", origin).href;
+  const qrUrl = `/api/download-qr.svg?v=${encodeURIComponent(version.versionCode || "1")}`;
+  if (!apkPath) {
+    return res.json({
+      available: false,
+      ...version,
+      setupUrl,
+      qrUrl,
+    });
+  }
   const digest = crypto.createHash("sha256").update(fs.readFileSync(apkPath)).digest("hex");
   return res.json({
     available: true,
     ...version,
-    url: new URL("/download/android.apk", resolveDownloadOrigin(_req)).href,
+    url: new URL("/download/android.apk", origin).href,
+    setupUrl,
+    qrUrl,
     fileName: "soundbeam.apk",
     sizeBytes: fs.statSync(apkPath).size,
     sha256: digest,
@@ -109,10 +123,11 @@ app.get("/api/download-info", (_req, res) => {
 
 app.get("/api/download-qr.svg", async (req, res) => {
   const apkPath = resolveApkPath();
-  if (!apkPath) return res.status(404).type("text").send("Android APK is unavailable.");
+  const origin = resolveDownloadOrigin(req);
+  const targetUrl = new URL(apkPath ? "/download/android.apk" : "/android", origin).href;
   try {
-    const qr = await QRCode.toString(new URL("/download/android.apk", resolveDownloadOrigin(req)).href, {
-      type: "svg", margin: 2, width: 256, color: { dark: "#111827", light: "#ffffff" },
+    const qr = await QRCode.toString(targetUrl, {
+      type: "svg", margin: 2, width: 256, color: { dark: "#06070a", light: "#ffffff" },
     });
     res.set("Cache-Control", "no-store").type("image/svg+xml").send(qr);
   } catch (error) {
@@ -121,8 +136,86 @@ app.get("/api/download-qr.svg", async (req, res) => {
   }
 });
 
+const GITHUB_REPO_URL = "https://github.com/Nashid-k/SoundBeam";
+const GITHUB_RELEASES_URL = `${GITHUB_REPO_URL}/releases/latest`;
+
+function readPackageVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8"));
+    return typeof pkg.version === "string" && pkg.version.trim() ? pkg.version.trim() : "0.5.0";
+  } catch (_) {
+    return "0.5.0";
+  }
+}
+
+function resolveDesktopRelease(extension) {
+  const dirs = [
+    process.env.SOUNDBEAM_DIST_DIR,
+    path.join(__dirname, "dist"),
+  ].filter(Boolean);
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) continue;
+    try {
+      const matches = fs.readdirSync(dir)
+        .filter((name) => name.toLowerCase().endsWith(extension))
+        .map((name) => path.join(dir, name))
+        .filter((full) => fs.statSync(full).isFile())
+        .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+      if (matches.length > 0) return matches[0];
+    } catch (_) {}
+  }
+  return null;
+}
+
+app.get("/api/release-info", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const version = readPackageVersion();
+  const androidVersion = readAndroidVersion();
+  const origin = resolveDownloadOrigin(req);
+  const winPath = resolveDesktopRelease(".msi");
+  const debPath = resolveDesktopRelease(".deb");
+  const apkPath = resolveApkPath();
+
+  res.json({
+    version,
+    githubRepoUrl: GITHUB_REPO_URL,
+    githubReleasesUrl: GITHUB_RELEASES_URL,
+    platforms: {
+      windows: winPath ? {
+        available: true,
+        fileName: path.basename(winPath),
+        sizeBytes: fs.statSync(winPath).size,
+        url: new URL("/download/windows.msi", origin).href,
+      } : { available: false, fallbackUrl: GITHUB_RELEASES_URL },
+      linux: debPath ? {
+        available: true,
+        fileName: path.basename(debPath),
+        sizeBytes: fs.statSync(debPath).size,
+        url: new URL("/download/linux.deb", origin).href,
+      } : { available: false, fallbackUrl: GITHUB_RELEASES_URL },
+      android: apkPath ? {
+        available: true,
+        versionCode: androidVersion.versionCode,
+        versionName: androidVersion.versionName,
+        fileName: "soundbeam.apk",
+        sizeBytes: fs.statSync(apkPath).size,
+        url: new URL("/download/android.apk", origin).href,
+        setupUrl: new URL("/android", origin).href,
+        qrUrl: `/api/download-qr.svg?v=${encodeURIComponent(androidVersion.versionCode || "1")}`,
+      } : {
+        available: false,
+        versionCode: androidVersion.versionCode,
+        versionName: androidVersion.versionName,
+        setupUrl: new URL("/android", origin).href,
+        qrUrl: `/api/download-qr.svg?v=${encodeURIComponent(androidVersion.versionCode || "1")}`,
+        fallbackUrl: GITHUB_RELEASES_URL,
+      },
+    },
+  });
+});
+
 app.get("/api/web-version", (_req, res) => {
-  const files = ["host.html", "listen.html", "orb.js", "orb-scanner.js", "optical-codec.js"];
+  const files = ["index.html", "host.html", "listen.html", "orb.js", "orb-scanner.js", "optical-codec.js"];
   const hash = crypto.createHash("sha256");
   for (const name of files) {
     const fullPath = path.join(__dirname, "public", name);
@@ -147,11 +240,102 @@ app.get(["/icon.png", "/favicon.ico"], (_req, res) => {
 });
 
 app.get("/", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
+
+app.get(["/studio", "/host"], (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "host.html"));
 });
 
 app.get("/join", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "listen.html"));
+});
+
+app.get("/android", (req, res) => {
+  const apkPath = resolveApkPath();
+  const version = readAndroidVersion();
+  const origin = resolveDownloadOrigin(req);
+  const joinUrl = new URL("/join", origin).href;
+  const apkUrl = new URL("/download/android.apk", origin).href;
+  const sizeLabel = apkPath ? `${(fs.statSync(apkPath).size / 1048576).toFixed(1)} MB` : "";
+  res.set("Cache-Control", "no-store").type("html").send(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SoundBeam for Android</title>
+  <link rel="icon" href="/icon.png" />
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 24px 16px;
+      display: grid; place-items: center;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+      background: radial-gradient(48rem 28rem at 50% -10%, rgba(10,132,255,0.12), transparent 65%), #06070a;
+      color: #f5f5f7;
+    }
+    .card {
+      width: min(420px, 100%);
+      padding: 28px 24px;
+      border-radius: 26px;
+      background: #12141a;
+      border: 1px solid rgba(255,255,255,0.09);
+      display: flex; flex-direction: column; gap: 14px; text-align: center;
+    }
+    .icon { width: 56px; height: 56px; border-radius: 14px; margin: 0 auto; border: 1px solid rgba(255,255,255,0.16); }
+    h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+    p { margin: 0; font-size: 14px; line-height: 1.5; color: rgba(235,235,245,0.65); }
+    .meta { font-size: 12px; color: rgba(235,235,245,0.45); font-variant-numeric: tabular-nums; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 46px; padding: 11px 18px; border-radius: 999px;
+      text-decoration: none; font-size: 15px; font-weight: 600;
+      background: #0a84ff; color: #fff;
+    }
+    .btn.secondary { background: rgba(255,255,255,0.09); color: #f5f5f7; }
+    .note { padding: 12px 14px; border-radius: 14px; background: #0d0f14; border: 1px solid rgba(255,255,255,0.08); font-size: 13px; color: rgba(235,235,245,0.68); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <img class="icon" src="/icon.png" alt="SoundBeam" />
+    <h1>SoundBeam for Android</h1>
+    ${apkPath ? `
+      <p>Download and install the native SoundBeam Android app with background screen-off playback and high-speed Camera2 Orb pairing.</p>
+      <div class="meta">Version ${version.versionName} · ${sizeLabel}</div>
+      <a class="btn" href="${apkUrl}">Download soundbeam.apk</a>
+      <a class="btn secondary" href="${joinUrl}">Use Browser Scanner Instead</a>
+    ` : `
+      <p>The native APK binary is not yet compiled on this host. Connect right away using the mobile camera scanner, or build the APK on your host machine.</p>
+      <div class="note">To bundle the APK on host, run <code>./scripts/build-android.sh</code>.</div>
+      <a class="btn" href="${joinUrl}">Open Mobile Camera Scanner</a>
+    `}
+  </main>
+</body>
+</html>`);
+});
+
+app.get("/download/windows.msi", (_req, res) => {
+  const winPath = resolveDesktopRelease(".msi");
+  if (!winPath) return res.redirect(302, GITHUB_RELEASES_URL);
+  res.set({ "Cache-Control": "no-store" }).download(winPath, path.basename(winPath), (error) => {
+    if (!error) return;
+    console.error("Failed to send Windows MSI:", error);
+    if (res.headersSent) res.destroy(error);
+    else res.status(500).send("Failed to download Windows installer.");
+  });
+});
+
+app.get("/download/linux.deb", (_req, res) => {
+  const debPath = resolveDesktopRelease(".deb");
+  if (!debPath) return res.redirect(302, GITHUB_RELEASES_URL);
+  res.set({ "Cache-Control": "no-store", "Content-Type": "application/vnd.debian.binary-package" }).download(debPath, path.basename(debPath), (error) => {
+    if (!error) return;
+    console.error("Failed to send Linux .deb:", error);
+    if (res.headersSent) res.destroy(error);
+    else res.status(500).send("Failed to download Linux package.");
+  });
 });
 
 app.get("/download/android.apk", (_req, res) => {
@@ -785,8 +969,9 @@ io.on("connection", (socket) => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`Audio Relay running on http://0.0.0.0:${PORT}`);
-  console.log(`Host:     http://localhost:${PORT}/`);
+  console.log(`SoundBeam running on http://0.0.0.0:${PORT}`);
+  console.log(`Landing:  http://localhost:${PORT}/`);
+  console.log(`Studio:   http://localhost:${PORT}/studio`);
   console.log(`Listener: http://localhost:${PORT}/join`);
 });
 

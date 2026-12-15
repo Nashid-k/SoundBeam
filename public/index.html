@@ -1,0 +1,1098 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SoundBeam — Wireless Studio Audio Across Every Device</title>
+  <meta name="description" content="Stream uncompressed 48 kHz system audio from Windows and Linux to Android with optical particle-orb pairing and per-device DSP tuning." />
+  <link rel="icon" href="/icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --canvas: #06070a;
+      --surface: #101218;
+      --surface-elevated: #161922;
+      --surface-inset: #0b0d12;
+      --hairline: rgba(255, 255, 255, 0.085);
+      --hairline-strong: rgba(255, 255, 255, 0.16);
+      --glass-fill: linear-gradient(165deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.035));
+      --glass-rim: rgba(255, 255, 255, 0.24);
+      --label: #f5f5f7;
+      --label-secondary: rgba(235, 235, 245, 0.66);
+      --label-tertiary: rgba(235, 235, 245, 0.42);
+      --blue: #0a84ff;
+      --blue-hover: #2d95ff;
+      --cyan: #64d2ff;
+      --green: #30d158;
+      --indigo: #5e5ce6;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Plus Jakarta Sans", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--canvas);
+    }
+
+    body {
+      margin: 0;
+      padding: 18px 24px 64px;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.58;
+      color: var(--label);
+      background:
+        radial-gradient(72rem 40rem at 50% -8%, rgba(10, 132, 255, 0.11), transparent 62%),
+        radial-gradient(48rem 26rem at 82% 22%, rgba(94, 92, 230, 0.06), transparent 60%),
+        var(--canvas);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .page-shell {
+      width: min(1140px, 100%);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 96px;
+    }
+
+    /* Navigation Bar (3-zone floating Liquid Glass) */
+    .glass-nav {
+      position: sticky;
+      top: 16px;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 9px 12px 9px 16px;
+      border-radius: 999px;
+      background: var(--glass-fill);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim),
+        0 18px 42px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(36px) saturate(185%);
+      -webkit-backdrop-filter: blur(36px) saturate(185%);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .brand img {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 0.5px solid rgba(255, 255, 255, 0.22);
+      display: block;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--label-secondary);
+      transition: color 180ms var(--ease-out);
+      white-space: nowrap;
+    }
+
+    .nav-links a:hover {
+      color: var(--label);
+    }
+
+    .nav-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 0 16px;
+      border-radius: 999px;
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      background: var(--blue);
+      color: #ffffff;
+      white-space: nowrap;
+      transition: background 180ms var(--ease-out), transform 180ms var(--ease-out);
+    }
+
+    .nav-cta:hover {
+      background: var(--blue-hover);
+      transform: translateY(-0.5px);
+    }
+
+    /* Hero Section */
+    .hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 28px;
+      padding-top: 24px;
+    }
+
+    .hero-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .hero h1 {
+      margin: 0;
+      max-width: 16ch;
+      font-size: clamp(2.6rem, 5.4vw, 4.5rem);
+      font-weight: 700;
+      line-height: 1.03;
+      letter-spacing: -0.038em;
+      text-wrap: balance;
+      background: linear-gradient(180deg, #ffffff 18%, rgba(235, 235, 245, 0.72) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-lead {
+      margin: 0;
+      max-width: 58ch;
+      font-size: clamp(1rem, 1.5vw, 1.18rem);
+      line-height: 1.6;
+      color: var(--label-secondary);
+      text-wrap: pretty;
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-top: 4px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 0 26px;
+      border-radius: 999px;
+      border: 0;
+      text-decoration: none;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      background: var(--blue);
+      color: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 12px 30px rgba(10, 132, 255, 0.28);
+      transition: background 180ms var(--ease-out), transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+    }
+
+    .btn-primary:hover {
+      background: var(--blue-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 16px 34px rgba(10, 132, 255, 0.36);
+    }
+
+    .link-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--label);
+      padding: 8px 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+      transition: border-color 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+
+    .link-secondary:hover {
+      color: var(--cyan);
+      border-color: var(--cyan);
+    }
+
+    /* Showcase Stage (Hardware Visual + Interactive Live Orb Preview) */
+    .showcase-frame {
+      position: relative;
+      width: 100%;
+      margin-top: 16px;
+      border-radius: 28px;
+      background: #07090e;
+      border: 1px solid var(--hairline-strong);
+      overflow: hidden;
+      box-shadow:
+        0 38px 90px rgba(0, 0, 0, 0.72),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .showcase-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: radial-gradient(50% 60% at 50% 45%, rgba(10, 132, 255, 0.12), #06070a 75%);
+      overflow: hidden;
+    }
+
+    .showcase-photo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: opacity 420ms var(--ease-out), transform 520ms var(--ease-out);
+    }
+
+    .showcase-frame.is-orb-live .showcase-photo {
+      opacity: 0;
+      transform: scale(1.02);
+      pointer-events: none;
+    }
+
+    .showcase-orb-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 420ms var(--ease-out);
+      background: radial-gradient(48% 58% at 50% 50%, rgba(10, 132, 255, 0.14), rgba(6, 7, 10, 0.94) 72%);
+    }
+
+    .showcase-frame.is-orb-live .showcase-orb-layer {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .orb-canvas-wrap {
+      width: min(320px, 56vw);
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    #demoOrbCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .orb-caption {
+      font-size: 13px;
+      color: var(--label-secondary);
+      letter-spacing: -0.01em;
+    }
+
+    .showcase-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 14px 22px;
+      border-top: 1px solid var(--hairline);
+      background: rgba(14, 16, 22, 0.88);
+    }
+
+    .showcase-bar-meta {
+      font-size: 13px;
+      color: var(--label-secondary);
+    }
+
+    .showcase-bar-meta strong {
+      color: var(--label);
+      font-weight: 600;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid var(--hairline);
+    }
+
+    .mode-switch button {
+      border: 0;
+      background: transparent;
+      color: var(--label-secondary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+
+    .mode-switch button.active {
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--label);
+    }
+
+    /* Quantitative Proof Strip (Unboxed typographic hairline) */
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .metric-cell {
+      padding: 26px 20px;
+      border-right: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .metric-cell:last-child {
+      border-right: 0;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: clamp(1.45rem, 2.5vw, 2rem);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--label);
+    }
+
+    .metric-label {
+      font-size: 13.5px;
+      color: var(--label-secondary);
+      line-height: 1.4;
+    }
+
+    /* Section Headers */
+    .section-head {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 36px;
+    }
+
+    .section-kicker {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--blue);
+    }
+
+    .section-head h2 {
+      margin: 0;
+      max-width: 24ch;
+      font-size: clamp(1.85rem, 3.4vw, 2.75rem);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -0.032em;
+      text-wrap: balance;
+    }
+
+    .section-head p {
+      margin: 0;
+      max-width: 60ch;
+      font-size: 16px;
+      color: var(--label-secondary);
+    }
+
+    /* Mechanism Grid */
+    .mechanism-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .mechanism-item {
+      padding: 28px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
+      border: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mechanism-index {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--cyan);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mechanism-item h3 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .mechanism-item p {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: var(--label-secondary);
+    }
+
+    /* Downloads Bento Grid */
+    .downloads-bento {
+      display: grid;
+      grid-template-columns: 1.28fr 0.92fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .download-surface {
+      padding: 32px;
+      border-radius: 26px;
+      background: var(--surface);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .download-surface.featured {
+      background:
+        radial-gradient(42rem 22rem at 0% 0%, rgba(10, 132, 255, 0.10), transparent 60%),
+        var(--surface);
+    }
+
+    .surface-top {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .surface-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--label-tertiary);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .download-surface h3 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+    }
+
+    .download-surface p {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--label-secondary);
+      line-height: 1.58;
+    }
+
+    .platform-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .platform-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 18px;
+      border-radius: 16px;
+      background: var(--surface-inset);
+      border: 1px solid var(--hairline);
+      transition: border-color 180ms var(--ease-out), background 180ms var(--ease-out);
+    }
+
+    .platform-row:hover {
+      border-color: var(--hairline-strong);
+      background: #10131b;
+    }
+
+    .platform-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .platform-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--label);
+    }
+
+    .platform-meta {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--label-tertiary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 38px;
+      padding: 0 16px;
+      border-radius: 999px;
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: var(--blue);
+      color: #ffffff;
+      transition: background 180ms var(--ease-out), transform 180ms var(--ease-out);
+    }
+
+    .btn-download:hover {
+      background: var(--blue-hover);
+      transform: translateY(-0.5px);
+    }
+
+    .btn-download.neutral {
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--label);
+    }
+
+    .btn-download.neutral:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    /* Mobile QR Companion Block */
+    .android-qr-panel {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 16px;
+      border-radius: 18px;
+      background: var(--surface-inset);
+      border: 1px solid var(--hairline);
+    }
+
+    .qr-box {
+      width: 108px;
+      height: 108px;
+      flex-shrink: 0;
+      padding: 8px;
+      border-radius: 14px;
+      background: #ffffff;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+
+    .qr-box img {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .qr-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .qr-copy strong {
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+
+    .qr-copy span {
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--label-secondary);
+    }
+
+    .surface-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .release-note {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--label-tertiary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Footer */
+    .site-footer {
+      padding-top: 28px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 13.5px;
+      color: var(--label-tertiary);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .footer-links a {
+      text-decoration: none;
+      color: var(--label-secondary);
+      transition: color 180ms var(--ease-out);
+    }
+
+    .footer-links a:hover {
+      color: var(--label);
+    }
+
+    @media (max-width: 960px) {
+      .metrics-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .metric-cell:nth-child(2) {
+        border-right: 0;
+      }
+      .metric-cell:nth-child(1),
+      .metric-cell:nth-child(2) {
+        border-bottom: 1px solid var(--hairline);
+      }
+      .mechanism-grid,
+      .downloads-bento {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 14px 16px 48px;
+      }
+      .page-shell {
+        gap: 64px;
+      }
+      .nav-links {
+        display: none;
+      }
+      .metrics-strip {
+        grid-template-columns: 1fr;
+      }
+      .metric-cell {
+        border-right: 0;
+        border-bottom: 1px solid var(--hairline);
+      }
+      .metric-cell:last-child {
+        border-bottom: 0;
+      }
+      .platform-row {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .btn-download {
+        width: 100%;
+      }
+      .android-qr-panel {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="glass-nav">
+      <a href="/" class="brand">
+        <img src="/icon.png" alt="SoundBeam" />
+        <span>SoundBeam</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#architecture">Architecture</a>
+        <a href="#downloads">Downloads</a>
+        <a href="/studio">Web Studio</a>
+      </nav>
+      <a href="#downloads" class="nav-cta">Get SoundBeam</a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-eyebrow" id="heroMeta">Release 0.5.0 · Windows · Linux · Android</div>
+        <h1>Your laptop’s audio. Tuned for every phone.</h1>
+        <p class="hero-lead">
+          Stream uncompressed 48 kHz system audio over your local Wi‑Fi with optical Nebula Orb pairing, native background Android playback, and per-device sound presets.
+        </p>
+        <div class="hero-actions">
+          <a href="#downloads" class="btn-primary">Download SoundBeam</a>
+          <a href="/studio" class="link-secondary">Launch Web Studio &rarr;</a>
+          <a href="/join" class="link-secondary">Open Mobile Scanner &rarr;</a>
+        </div>
+
+        <div class="showcase-frame" id="showcaseFrame">
+          <div class="showcase-stage">
+            <img
+              class="showcase-photo"
+              src="/media/hero-studio.jpg"
+              alt="SoundBeam host studio laptop paired wirelessly with a smartphone via the optical particle orb"
+            />
+            <div class="showcase-orb-layer" id="showcaseOrbLayer">
+              <div class="orb-canvas-wrap" id="demoOrbTrigger" title="Click to preview Nebula pairing pulse">
+                <canvas id="demoOrbCanvas" width="320" height="320"></canvas>
+              </div>
+              <div class="orb-caption" id="demoOrbCaption">Click the Nebula Orb to preview optical pairing lock</div>
+            </div>
+          </div>
+          <div class="showcase-bar">
+            <div class="showcase-bar-meta">
+              <strong>Optical Nebula Pairing</strong> — Point the Android Camera2 scanner to pair with zero IP typing.
+            </div>
+            <div class="mode-switch" role="group" aria-label="Preview mode">
+              <button type="button" class="active" id="modePhotoBtn">Studio Hardware</button>
+              <button type="button" id="modeOrbBtn">Interactive Orb</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section class="metrics-strip" aria-label="Technical specifications">
+      <div class="metric-cell">
+        <div class="metric-value">48 kHz</div>
+        <div class="metric-label">Uncompressed 16-bit stereo PCM capture straight from system output</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-value">~20 ms</div>
+        <div class="metric-label">Jitter-controlled AudioWorklet pipeline tuned for video sync</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-value">RS(16,11)</div>
+        <div class="metric-label">Error-corrected 60 FPS chrominance optical pairing over Camera2</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-value">100% LAN</div>
+        <div class="metric-label">Direct local Wi‑Fi relay with zero accounts and zero cloud servers</div>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="section-head">
+        <div class="section-kicker">Architecture</div>
+        <h2>Built for speed from loopback to headphones.</h2>
+        <p>No virtual cable setup, no manual IP entry, and no compressed Bluetooth codecs. SoundBeam pairs visually and streams straight over your local router.</p>
+      </div>
+      <div class="mechanism-grid">
+        <article class="mechanism-item">
+          <div class="mechanism-index">01</div>
+          <h3>Optical Orb Pairing</h3>
+          <p>The host renders an animated particle sphere modulated with your local relay token. Point the Android app or browser scanner to authenticate instantly.</p>
+        </article>
+        <article class="mechanism-item">
+          <div class="mechanism-index">02</div>
+          <h3>Native OS Capture</h3>
+          <p>Uses a zero-dependency WASAPI loopback helper on Windows and PulseAudio or PipeWire monitor sources on Linux for bit-accurate stereo capture.</p>
+        </article>
+        <article class="mechanism-item">
+          <div class="mechanism-index">03</div>
+          <h3>Personal Sound Tuning</h3>
+          <p>Every paired phone chooses its own volume, mute state, and 5-mode parametric DSP preset independently — from Vocal Clarity to Late Night.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="downloads">
+      <div class="section-head">
+        <div class="section-kicker">Downloads</div>
+        <h2>Install on your computer and phone.</h2>
+        <p id="releaseSummary">Choose your desktop host installer or open the Web Studio directly, then pair your Android device over the same Wi‑Fi network.</p>
+      </div>
+
+      <div class="downloads-bento">
+        <div class="download-surface featured">
+          <div class="surface-top">
+            <div class="surface-eyebrow" id="desktopEyebrow">Desktop Host App &amp; Web Studio</div>
+            <h3>Windows &amp; Linux Host</h3>
+            <p>Includes the desktop studio window, background system-audio capture, local server, and bundled Android companion download.</p>
+          </div>
+
+          <div class="platform-rows">
+            <div class="platform-row">
+              <div class="platform-info">
+                <span class="platform-title">Windows 10 / 11 (x64 MSI Installer)</span>
+                <span class="platform-meta" id="winMeta">WASAPI loopback capture · Start Menu &amp; Desktop shortcut</span>
+              </div>
+              <a class="btn-download" id="winDownloadBtn" href="/download/windows.msi">Download .msi</a>
+            </div>
+
+            <div class="platform-row">
+              <div class="platform-info">
+                <span class="platform-title">Linux Debian / Ubuntu (.deb Package)</span>
+                <span class="platform-meta" id="linuxMeta">PulseAudio &amp; PipeWire monitor · Desktop entry included</span>
+              </div>
+              <a class="btn-download" id="linuxDownloadBtn" href="/download/linux.deb">Download .deb</a>
+            </div>
+
+            <div class="platform-row">
+              <div class="platform-info">
+                <span class="platform-title">Web Host Studio</span>
+                <span class="platform-meta">Run directly in browser when hosting via Node.js</span>
+              </div>
+              <a class="btn-download neutral" href="/studio">Open Studio</a>
+            </div>
+          </div>
+
+          <div class="release-note" id="desktopStatusNote">Checking packaged installers and GitHub Releases…</div>
+        </div>
+
+        <div class="download-surface">
+          <div class="surface-top">
+            <div class="surface-eyebrow" id="androidEyebrow">Mobile Companion · Android 7.0+</div>
+            <h3>SoundBeam for Android</h3>
+            <p>Native Camera2 optical Orb scanner, foreground screen-off AudioTrack playback service, and one-tap host controls.</p>
+          </div>
+
+          <div class="android-qr-panel">
+            <div class="qr-box">
+              <img id="androidQrImg" src="/api/download-qr.svg" alt="Scan to get SoundBeam for Android" />
+            </div>
+            <div class="qr-copy">
+              <strong>Scan with your phone</strong>
+              <span id="androidQrHint">Opens the direct APK installer on this host, or launches the mobile scanner right away.</span>
+            </div>
+          </div>
+
+          <div class="surface-actions">
+            <a class="btn-download" id="androidDownloadBtn" href="/android">Download Android APK</a>
+            <a class="btn-download neutral" href="/join">Browser Scanner</a>
+          </div>
+
+          <div class="release-note" id="androidStatusNote">Supports native APK install and instant Web Audio fallback.</div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <div>SoundBeam · Open Source Local Audio Relay · <span id="footerVersion">v0.5.0</span></div>
+      <div class="footer-links">
+        <a href="https://github.com/Nashid-k/SoundBeam" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/Nashid-k/SoundBeam/releases" target="_blank" rel="noopener">All Releases</a>
+        <a href="/studio">Web Studio</a>
+        <a href="/join">Mobile Scanner</a>
+        <a href="/android">Android Setup</a>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/orb.js"></script>
+  <script>
+    const showcaseFrame = document.getElementById('showcaseFrame');
+    const modePhotoBtn = document.getElementById('modePhotoBtn');
+    const modeOrbBtn = document.getElementById('modeOrbBtn');
+    const demoOrbCanvas = document.getElementById('demoOrbCanvas');
+    const demoOrbTrigger = document.getElementById('demoOrbTrigger');
+    const demoOrbCaption = document.getElementById('demoOrbCaption');
+
+    let demoOrb = null;
+    let orbDemoTimer = null;
+
+    function setShowcaseMode(mode) {
+      const live = mode === 'orb';
+      showcaseFrame.classList.toggle('is-orb-live', live);
+      modePhotoBtn.classList.toggle('active', !live);
+      modeOrbBtn.classList.toggle('active', live);
+      if (live && !demoOrb && typeof window.SoundBeamOrb === 'function') {
+        demoOrb = new window.SoundBeamOrb(demoOrbCanvas, {
+          initialState: 'pairing',
+          particleCount: 340,
+          animateEntrance: true,
+        });
+      }
+      if (demoOrb) {
+        if (live) {
+          demoOrb.setState('pairing');
+          demoOrb.materialize({ duration: 760 });
+        }
+      }
+    }
+
+    modePhotoBtn.addEventListener('click', () => setShowcaseMode('photo'));
+    modeOrbBtn.addEventListener('click', () => setShowcaseMode('orb'));
+
+    demoOrbTrigger.addEventListener('click', () => {
+      if (!demoOrb) return;
+      clearTimeout(orbDemoTimer);
+      demoOrb.setState('linked');
+      demoOrb.pulse('handshake');
+      demoOrbCaption.textContent = 'Optical sync locked — verifying LAN handshake…';
+      orbDemoTimer = setTimeout(() => {
+        demoOrb.setState('streaming');
+        demoOrbCaption.textContent = 'Paired. Dissolving Nebula Orb across screen.';
+        demoOrb.dissolveFullscreen({
+          keepSource: true,
+          onComplete: () => {
+            orbDemoTimer = setTimeout(() => {
+              demoOrb.setState('pairing');
+              demoOrb.materialize({ duration: 820 });
+              demoOrbCaption.textContent = 'Click the Nebula Orb to preview optical pairing lock';
+            }, 900);
+          },
+        });
+      }, 720);
+    });
+
+    function formatBytes(bytes) {
+      if (!Number.isFinite(bytes) || bytes <= 0) return '';
+      return `${(bytes / 1048576).toFixed(1)} MB`;
+    }
+
+    async function hydrateReleaseLinks() {
+      const heroMeta = document.getElementById('heroMeta');
+      const footerVersion = document.getElementById('footerVersion');
+      const winBtn = document.getElementById('winDownloadBtn');
+      const linuxBtn = document.getElementById('linuxDownloadBtn');
+      const androidBtn = document.getElementById('androidDownloadBtn');
+      const winMeta = document.getElementById('winMeta');
+      const linuxMeta = document.getElementById('linuxMeta');
+      const desktopStatusNote = document.getElementById('desktopStatusNote');
+      const androidStatusNote = document.getElementById('androidStatusNote');
+
+      let releaseInfo = null;
+      try {
+        const res = await fetch('/api/release-info', { cache: 'no-store' });
+        if (res.ok) releaseInfo = await res.json();
+      } catch (_) {}
+
+      const version = releaseInfo?.version || '0.5.0';
+      const fallbackReleaseUrl = releaseInfo?.githubReleasesUrl || 'https://github.com/Nashid-k/SoundBeam/releases/latest';
+      heroMeta.textContent = `Release ${version} · Windows · Linux · Android`;
+      footerVersion.textContent = `v${version}`;
+
+      const winLocal = releaseInfo?.platforms?.windows;
+      const linuxLocal = releaseInfo?.platforms?.linux;
+      const androidLocal = releaseInfo?.platforms?.android;
+
+      let winAsset = null;
+      let linuxAsset = null;
+      let androidAsset = null;
+      let githubTag = null;
+
+      // Also check published GitHub Releases assets if local packaged installers are not bundled on this server.
+      if (!winLocal?.available || !linuxLocal?.available || !androidLocal?.available) {
+        try {
+          const ghRes = await fetch('https://api.github.com/repos/Nashid-k/SoundBeam/releases/latest', {
+            headers: { Accept: 'application/vnd.github+json' },
+          });
+          if (ghRes.ok) {
+            const ghData = await ghRes.json();
+            githubTag = ghData.tag_name || null;
+            const assets = Array.isArray(ghData.assets) ? ghData.assets : [];
+            winAsset = assets.find((a) => /\.msi$/i.test(a.name)) || null;
+            linuxAsset = assets.find((a) => /\.deb$/i.test(a.name)) || null;
+            androidAsset = assets.find((a) => /\.apk$/i.test(a.name)) || null;
+          }
+        } catch (_) {}
+      }
+
+      if (winLocal?.available) {
+        winBtn.href = winLocal.url;
+        winBtn.textContent = 'Download .msi';
+        winMeta.textContent = `${winLocal.fileName} · ${formatBytes(winLocal.sizeBytes)} · WASAPI loopback`;
+      } else if (winAsset) {
+        winBtn.href = winAsset.browser_download_url;
+        winBtn.textContent = 'Download .msi';
+        winMeta.textContent = `${winAsset.name} · ${formatBytes(winAsset.size)} · GitHub Release`;
+      } else {
+        winBtn.href = fallbackReleaseUrl;
+        winBtn.target = '_blank';
+        winBtn.rel = 'noopener';
+        winBtn.textContent = 'Get .msi on GitHub';
+      }
+
+      if (linuxLocal?.available) {
+        linuxBtn.href = linuxLocal.url;
+        linuxBtn.textContent = 'Download .deb';
+        linuxMeta.textContent = `${linuxLocal.fileName} · ${formatBytes(linuxLocal.sizeBytes)} · PulseAudio / PipeWire`;
+      } else if (linuxAsset) {
+        linuxBtn.href = linuxAsset.browser_download_url;
+        linuxBtn.textContent = 'Download .deb';
+        linuxMeta.textContent = `${linuxAsset.name} · ${formatBytes(linuxAsset.size)} · GitHub Release`;
+      } else {
+        linuxBtn.href = fallbackReleaseUrl;
+        linuxBtn.target = '_blank';
+        linuxBtn.rel = 'noopener';
+        linuxBtn.textContent = 'Get .deb on GitHub';
+      }
+
+      if (androidLocal?.available) {
+        androidBtn.href = androidLocal.url;
+        androidBtn.textContent = 'Download soundbeam.apk';
+        androidStatusNote.textContent = `Local APK ready (${formatBytes(androidLocal.sizeBytes)}) · v${androidLocal.versionName || version}`;
+      } else if (androidAsset) {
+        androidBtn.href = androidAsset.browser_download_url;
+        androidBtn.textContent = 'Download Android APK';
+        androidStatusNote.textContent = `GitHub Release ${githubTag || ''} · ${formatBytes(androidAsset.size)}`;
+      } else {
+        androidBtn.href = fallbackReleaseUrl;
+        androidBtn.target = '_blank';
+        androidBtn.rel = 'noopener';
+        androidBtn.textContent = 'Get APK on GitHub';
+        androidStatusNote.textContent = 'Scan QR for host setup, or download the APK from GitHub Releases.';
+      }
+
+      const localReady = [winLocal?.available && 'Windows .msi', linuxLocal?.available && 'Linux .deb', androidLocal?.available && 'Android .apk'].filter(Boolean);
+      if (localReady.length) {
+        desktopStatusNote.textContent = `Serving direct local build: ${localReady.join(' · ')}`;
+      } else if (githubTag) {
+        desktopStatusNote.textContent = `Downloading official assets from GitHub Release ${githubTag}.`;
+      } else {
+        desktopStatusNote.textContent = 'Open Web Studio right now, or download desktop installers from GitHub Releases.';
+      }
+    }
+
+    hydrateReleaseLinks();
+  </script>
+</body>
+</html>

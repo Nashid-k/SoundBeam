@@ -3,277 +3,402 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SoundBeam — Liquid Glass Studio</title>
+  <title>SoundBeam</title>
+  <meta name="description" content="Stream system audio cleanly across devices with optical orb pairing and personal sound tuning." />
   <link rel="icon" href="/icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       color-scheme: dark;
-      --bg: #04060d;
-      --glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.095), rgba(255, 255, 255, 0.022));
-      --glass-strong: linear-gradient(160deg, rgba(24, 32, 56, 0.88), rgba(10, 14, 26, 0.94));
-      --glass-border: rgba(255, 255, 255, 0.15);
-      --glass-highlight: rgba(255, 255, 255, 0.28);
-      --text: #f8fafc;
-      --muted: rgba(226, 232, 240, 0.68);
-      --accent: #7c5cff;
-      --cyan: #38bdf8;
-      --live: #22c55e;
-      --warn: #f59e0b;
-      --danger: #fb7185;
+      --canvas: #06070a;
+      --surface: #12141a;
+      --surface-elevated: #181b23;
+      --surface-inset: #0d0f14;
+      --hairline: rgba(255, 255, 255, 0.085);
+      --hairline-strong: rgba(255, 255, 255, 0.14);
+      --glass-fill: linear-gradient(165deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.04));
+      --glass-sheet: rgba(24, 27, 36, 0.80);
+      --glass-rim: rgba(255, 255, 255, 0.28);
+      --label: #f5f5f7;
+      --label-secondary: rgba(235, 235, 245, 0.62);
+      --label-tertiary: rgba(235, 235, 245, 0.38);
+      --blue: #0a84ff;
+      --blue-hover: #2d95ff;
+      --green: #30d158;
+      --orange: #ff9f0a;
+      --red: #ff453a;
       --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-      --spring-physics: linear(
-        0, 0.009 1.1%, 0.038 2.3%, 0.145 4.9%, 0.692 12.6%,
-        0.968 17.8%, 1.078 21%, 1.124 23.6%, 1.132 25.9%,
-        1.116 28.4%, 1.031 35.8%, 0.992 41.3%, 0.98 46.2%,
-        0.985 52%, 1.003 63.1%, 1.001 79.4%, 1
-      );
+      --spring: cubic-bezier(0.32, 0.96, 0.44, 1);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Plus Jakarta Sans", system-ui, sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
     }
 
     * { box-sizing: border-box; }
 
-    body {
-      min-height: 100vh;
+    html, body {
+      min-height: 100%;
       margin: 0;
-      padding: 26px 20px 108px;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, system-ui, sans-serif;
-      color: var(--text);
+    }
+
+    body {
+      padding: 20px 24px 48px;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--label);
       background:
-        radial-gradient(circle at 16% 10%, rgba(124, 92, 255, 0.26), transparent 34rem),
-        radial-gradient(circle at 86% 14%, rgba(56, 189, 248, 0.18), transparent 30rem),
-        radial-gradient(circle at 52% 94%, rgba(34, 197, 94, 0.12), transparent 32rem),
-        var(--bg);
+        radial-gradient(64rem 38rem at 50% -10%, rgba(10, 132, 255, 0.075), transparent 65%),
+        var(--canvas);
+      -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
-      transition: background 500ms var(--ease-out);
+      transition: background 420ms var(--ease-out);
     }
 
     body.is-sharing {
       background:
-        radial-gradient(circle at 16% 10%, rgba(34, 197, 94, 0.24), transparent 36rem),
-        radial-gradient(circle at 84% 18%, rgba(56, 189, 248, 0.22), transparent 32rem),
-        radial-gradient(circle at 50% 92%, rgba(124, 92, 255, 0.16), transparent 32rem),
-        var(--bg);
+        radial-gradient(64rem 38rem at 50% -10%, rgba(48, 209, 88, 0.08), transparent 65%),
+        var(--canvas);
     }
 
     .app-shell {
-      width: min(1060px, 100%);
+      width: min(1120px, 100%);
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 18px;
-      animation: glassEnter 520ms var(--ease-out) both;
+      gap: 24px;
     }
 
-    @keyframes glassEnter {
-      from { opacity: 0; transform: translateY(14px) scale(0.985); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-
-    @keyframes cardPop {
-      from { opacity: 0; transform: translateY(12px) scale(0.96); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-
-    @keyframes pulseRing {
-      0% { transform: scale(0.9); opacity: 0.9; }
-      75% { transform: scale(2.1); opacity: 0; }
-      100% { transform: scale(2.1); opacity: 0; }
-    }
-
-    @keyframes deviceFlash {
-      0% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), 0 0 0 0 rgba(56, 189, 248, 0.72); border-color: rgba(56, 189, 248, 0.9); }
-      65% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 0 0 14px rgba(56, 189, 248, 0); border-color: rgba(124, 92, 255, 0.65); }
-      100% { box-shadow: inset 0 1px 0 var(--glass-highlight); }
-    }
-
-    /* Liquid Glass Card with Top Specular Rim & Pointer-Reactive Refraction */
-    .glass-card {
-      position: relative;
-      overflow: hidden;
-      padding: 20px;
-      border-radius: 28px;
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      box-shadow:
-        inset 0 1px 0 var(--glass-highlight),
-        0 22px 54px rgba(0, 0, 0, 0.36);
-      backdrop-filter: blur(28px) saturate(185%);
-      -webkit-backdrop-filter: blur(28px) saturate(185%);
-      transition: border-color 260ms ease, box-shadow 260ms ease, transform 520ms var(--spring-physics);
-    }
-
-    .glass-card::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: 12%;
-      right: 12%;
-      height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-      pointer-events: none;
-    }
-
-    .glass-card::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.085), transparent 62%);
-      opacity: 0;
-      transition: opacity 280ms ease;
-      pointer-events: none;
-    }
-
-    .glass-card:hover::after { opacity: 1; }
-
-    .topbar {
+    /* Layer 1: Floating Liquid Glass Navigation Bar (iOS/macOS 27 Navigation Layer) */
+    .glass-nav {
+      position: sticky;
+      top: 16px;
+      z-index: 30;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-      padding: 12px 18px;
-      border-radius: 24px;
-      background: rgba(255, 255, 255, 0.055);
+      gap: 32px;
+      padding: 10px 14px 10px 16px;
+      border-radius: 999px;
+      background: var(--glass-fill);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
-      backdrop-filter: blur(26px) saturate(185%);
-      -webkit-backdrop-filter: blur(26px) saturate(185%);
+      box-shadow:
+        inset 0 1px 0 var(--glass-rim),
+        0 14px 36px rgba(0, 0, 0, 0.42);
+      backdrop-filter: blur(36px) saturate(190%);
+      -webkit-backdrop-filter: blur(36px) saturate(190%);
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--label);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .brand-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 13px;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
       overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      box-shadow: 0 10px 24px rgba(124, 92, 255, 0.35);
+      border: 0.5px solid rgba(255, 255, 255, 0.22);
       flex: 0 0 auto;
     }
 
-    .brand-icon img { width: 100%; height: 100%; display: block; }
-
-    h1 {
-      margin: 0;
-      font-size: clamp(1.25rem, 2.8vw, 1.6rem);
-      font-weight: 750;
-      letter-spacing: -0.03em;
+    .brand-icon img {
+      width: 100%;
+      height: 100%;
+      display: block;
     }
 
-    .subtitle {
-      margin: 1px 0 0;
-      font-size: 0.84rem;
-      color: var(--muted);
+    .brand-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
     }
 
-    .topbar-actions {
+    .nav-links {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 24px;
+      min-width: 0;
     }
 
-    .glass-pill {
+    .nav-link {
+      color: var(--label-secondary);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: color 160ms var(--ease-out);
+    }
+
+    .nav-link:hover {
+      color: var(--label);
+    }
+
+    .nav-link.active {
+      color: var(--label);
+    }
+
+    .nav-telemetry {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 7px 13px;
-      border-radius: 999px;
-      font-size: 0.81rem;
-      font-weight: 650;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.075);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
-      color: var(--text);
-      transition: background 220ms ease, border-color 220ms ease, transform 420ms var(--spring-physics);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--label-secondary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
-    .glass-pill.live {
-      border-color: rgba(34, 197, 94, 0.55);
-      background: rgba(34, 197, 94, 0.18);
-      color: #dcfce7;
-    }
-
-    .glass-pill.accent {
-      border-color: rgba(124, 92, 255, 0.55);
-      background: rgba(124, 92, 255, 0.2);
-      color: #ede9fe;
-    }
-
-    .glass-pill.cyan {
-      border-color: rgba(56, 189, 248, 0.55);
-      background: rgba(56, 189, 248, 0.18);
-      color: #e0f2fe;
-    }
-
-    .glass-pill.warn {
-      border-color: rgba(245, 158, 11, 0.55);
-      background: rgba(245, 158, 11, 0.18);
-      color: #fef3c7;
+    .nav-sep {
+      color: var(--label-tertiary);
     }
 
     .dot {
-      position: relative;
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
-      background: #94a3b8;
+      background: var(--label-tertiary);
       flex: 0 0 auto;
+      transition: background 200ms ease;
     }
 
-    .dot.live { background: var(--live); }
-    .dot.live::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: 50%;
-      background: var(--live);
-      animation: pulseRing 1.7s var(--ease-out) infinite;
-    }
-    .dot.ready { background: var(--cyan); }
+    .dot.ready { background: var(--blue); }
+    .dot.live { background: var(--green); }
 
-    /* Hero Optical Orb Stage */
-    .hero-card {
-      display: grid;
-      grid-template-columns: 290px 1fr;
-      gap: 24px;
+    .nav-actions {
+      display: flex;
       align-items: center;
-      padding: 24px;
+      gap: 8px;
+      flex-shrink: 0;
     }
 
-    .hero-card.is-sharing {
-      border-color: rgba(34, 197, 94, 0.45);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.3),
-        0 26px 70px rgba(34, 197, 94, 0.16);
+    /* Buttons (Capsule Geometry, Tactile 160ms Settling) */
+    button {
+      min-height: 40px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+      background: var(--blue);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition:
+        background 160ms var(--ease-out),
+        transform 160ms var(--spring),
+        opacity 160ms ease,
+        border-color 160ms ease;
     }
 
-    .orb-column {
+    button:hover:not(:disabled) {
+      background: var(--blue-hover);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    button:disabled {
+      opacity: 0.36;
+      cursor: not-allowed;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+
+    button.secondary {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.08);
+      color: var(--label);
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    button.ghost {
+      min-height: 36px;
+      padding: 6px 14px;
+      background: transparent;
+      border-color: transparent;
+      color: var(--label-secondary);
+      font-weight: 500;
+    }
+
+    button.ghost:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--label);
+    }
+
+    button.danger {
+      background: rgba(255, 69, 58, 0.16);
+      border-color: rgba(255, 69, 58, 0.32);
+      color: #ff6961;
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: rgba(255, 69, 58, 0.24);
+    }
+
+    button.btn-sm {
+      min-height: 32px;
+      padding: 4px 12px;
+      font-size: 13px;
+    }
+
+    button.nav-pill-btn {
+      min-height: 34px;
+      padding: 6px 14px;
+      font-size: 13px;
+      background: rgba(255, 255, 255, 0.10);
+      border-color: rgba(255, 255, 255, 0.12);
+      color: var(--label);
+    }
+
+    button.nav-pill-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    /* Layer 2: Content Workspace (Standard Opaque/Matte Materials — No Glass-on-Glass) */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .workspace-grid.is-unpaired {
+      grid-template-columns: minmax(0, 520px);
+      justify-content: center;
+      margin-top: 24px;
+    }
+
+    .surface-panel {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 26px;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .surface-panel.is-sharing {
+      border-color: rgba(48, 209, 88, 0.35);
+    }
+
+    /* Left Stage: Optical Orb + Primary Broadcast Controls */
+    .stage-panel {
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .stage-panel.is-unpaired {
+      padding: 30px;
+      gap: 20px;
+      text-align: center;
+    }
+
+    .stage-orb-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 20px 16px 18px;
+      border-radius: 20px;
+      background: radial-gradient(circle at 50% 46%, #070a12 0%, #020305 72%);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .stage-panel.is-unpaired .stage-orb-wrap {
+      padding: 30px 18px 22px;
+      background: radial-gradient(circle at 50% 46%, #080d18 0%, #020306 72%);
+    }
+
+    .prepair-block {
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 10px;
+      padding-top: 4px;
     }
+
+    .prepair-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: var(--label);
+      text-wrap: balance;
+    }
+
+    .prepair-subtitle {
+      margin: 0;
+      max-width: 36ch;
+      font-size: 14px;
+      color: var(--label-secondary);
+      line-height: 1.5;
+    }
+
+    .prepair-cta-row {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    @keyframes panelReveal {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.99);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .stage-status-block:not([hidden]),
+    .devices-panel:not([hidden]) {
+      animation: panelReveal 260ms var(--ease-out) both;
+    }
+
+    [hidden] { display: none !important; }
 
     .orb-frame {
       position: relative;
-      width: 264px;
-      height: 264px;
-      border-radius: 50%;
+      width: 268px;
+      height: 268px;
       display: grid;
       place-items: center;
-      background: radial-gradient(circle, rgba(255, 255, 255, 0.05), transparent 68%);
       cursor: pointer;
-      transition: transform 500ms var(--spring-physics);
+      transition: transform 220ms var(--spring);
     }
 
-    .orb-frame:hover { transform: scale(1.025); }
-    .orb-frame:active { transform: scale(0.975); }
+    .orb-frame:hover { transform: scale(1.02); }
+    .orb-frame:active { transform: scale(0.98); }
 
     .orb-canvas {
       width: 100%;
@@ -282,84 +407,83 @@
     }
 
     .orb-caption {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--label-secondary);
       text-align: center;
-      font-size: 0.82rem;
-      font-weight: 650;
-      padding: 6px 14px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      background: rgba(255, 255, 255, 0.06);
-      max-width: 100%;
-      transition: transform 420ms var(--spring-physics), background 220ms ease, border-color 220ms ease;
+      min-height: 20px;
+      transition: color 200ms ease;
     }
 
     .orb-caption.talking {
-      transform: scale(1.04);
-      border-color: rgba(56, 189, 248, 0.65);
-      background: rgba(56, 189, 248, 0.2);
+      color: var(--blue);
     }
 
-    .hero-info {
+    .stage-status-block {
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      min-width: 0;
+      gap: 16px;
+      border-top: 1px solid var(--hairline);
+      padding-top: 22px;
     }
 
-    .node-pair-grid {
+    #status {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      text-wrap: balance;
+    }
+
+    .spec-strip {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      gap: 16px;
+      padding: 14px 0;
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
     }
 
-    .mini-glass {
-      padding: 13px 15px;
-      border-radius: 18px;
-      background: rgba(255, 255, 255, 0.048);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    .spec-item {
       min-width: 0;
     }
 
-    .mini-label {
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--muted);
-      font-weight: 700;
+    .spec-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--label-secondary);
     }
 
-    .mini-value {
-      margin-top: 4px;
-      font-size: 0.98rem;
-      font-weight: 700;
+    .spec-value {
+      margin-top: 2px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--label);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
     }
 
     .vu-wrap {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding: 12px 14px;
-      border-radius: 16px;
-      background: rgba(0, 0, 0, 0.26);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      gap: 8px;
     }
 
     .vu-row {
       display: flex;
       align-items: center;
-      gap: 10px;
-      font-size: 0.73rem;
-      font-weight: 700;
-      color: var(--muted);
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--label-tertiary);
     }
 
     .vu-bar-bg {
       flex: 1;
-      height: 7px;
+      height: 5px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.08);
       overflow: hidden;
@@ -369,7 +493,7 @@
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #22c55e, #38bdf8, #a78bfa);
+      background: linear-gradient(90deg, var(--green), var(--blue));
       transition: width 65ms linear;
     }
 
@@ -379,305 +503,205 @@
       gap: 10px;
     }
 
-    button {
-      min-height: 44px;
-      padding: 10px 18px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      color: #fff;
-      background: linear-gradient(145deg, #8b6eff, #6346e8);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.38),
-        0 10px 26px rgba(124, 92, 255, 0.34);
-      font: inherit;
-      font-size: 0.9rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      transition:
-        transform 460ms var(--spring-physics),
-        box-shadow 220ms ease,
-        filter 180ms ease,
-        background 220ms ease;
+    /* Right Panel: Paired Devices (iOS InsetGrouped Material) */
+    .devices-panel {
+      gap: 18px;
     }
 
-    button:hover:not(:disabled) {
-      transform: translateY(-2px) scale(1.02);
-      filter: brightness(1.08);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.44),
-        0 14px 32px rgba(124, 92, 255, 0.44);
-    }
-
-    button:active:not(:disabled) { transform: scale(0.95); }
-
-    button:focus-visible,
-    input:focus-visible,
-    select:focus-visible,
-    a:focus-visible {
-      outline: 2px solid var(--cyan);
-      outline-offset: 3px;
-    }
-
-    button:disabled {
-      color: rgba(255, 255, 255, 0.36);
-      background: rgba(255, 255, 255, 0.06);
-      border-color: rgba(255, 255, 255, 0.1);
-      box-shadow: none;
-      cursor: not-allowed;
-    }
-
-    button.secondary {
-      background: rgba(255, 255, 255, 0.085);
-      border-color: rgba(255, 255, 255, 0.18);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
-    }
-
-    button.secondary:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.15);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 8px 20px rgba(0, 0, 0, 0.25);
-    }
-
-    button.ghost {
-      min-height: 36px;
-      padding: 6px 13px;
-      font-size: 0.82rem;
-      background: rgba(255, 255, 255, 0.055);
-      border-color: rgba(255, 255, 255, 0.13);
-      color: rgba(248, 250, 252, 0.88);
-      box-shadow: none;
-    }
-
-    button.danger {
-      background: linear-gradient(145deg, rgba(251, 113, 133, 0.34), rgba(225, 29, 72, 0.25));
-      border-color: rgba(251, 113, 133, 0.55);
-      color: #ffe4e6;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
-    }
-
-    button.btn-sm {
-      min-height: 33px;
-      padding: 5px 12px;
-      font-size: 0.78rem;
-    }
-
-    button.pulse-cta:not(:disabled) {
-      animation: deviceFlash 1.2s ease-out 2;
-    }
-
-    .card-header {
+    .panel-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 12px;
       flex-wrap: wrap;
     }
 
-    .card-title {
+    .panel-title-group {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .panel-title {
       margin: 0;
-      font-size: 1.04rem;
-      font-weight: 700;
-      letter-spacing: -0.015em;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
     }
 
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1.12fr 0.88fr;
-      gap: 18px;
+    .panel-count {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--label-secondary);
+      font-variant-numeric: tabular-nums;
     }
 
-    input, select {
-      width: 100%;
-      margin-top: 8px;
-      padding: 11px 14px;
-      border-radius: 14px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(4, 6, 13, 0.56);
-      color: var(--text);
-      outline: none;
-      font: inherit;
-      font-size: 0.9rem;
-      transition: border-color 180ms ease, box-shadow 180ms ease;
+    .panel-count.live {
+      color: var(--green);
     }
 
-    input:focus, select:focus {
-      border-color: rgba(56, 189, 248, 0.75);
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+    .panel-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
-    .muted { color: var(--muted); font-size: 0.88rem; line-height: 1.5; }
-    .small { font-size: 0.8rem; }
-
-    #status {
-      font-weight: 700;
-      font-size: 1.08rem;
-      letter-spacing: -0.015em;
-    }
-
-    /* Connected Devices Cards */
     .devices-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      background: var(--surface-inset);
+      border: 1px solid var(--hairline);
+      border-radius: 18px;
+      overflow: hidden;
+      flex: 1;
     }
 
     .device-item {
       display: flex;
       flex-direction: column;
       gap: 10px;
-      padding: 13px 15px;
-      border-radius: 18px;
-      background: rgba(255, 255, 255, 0.048);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-      animation: cardPop 440ms var(--spring-physics) both;
+      padding: 15px 16px;
+      transition: background 180ms ease;
+    }
+
+    .device-item + .device-item {
+      border-top: 1px solid var(--hairline);
     }
 
     .device-item.is-pinged {
-      animation: deviceFlash 1.1s ease-out 2;
-      background: rgba(56, 189, 248, 0.12);
+      background: rgba(10, 132, 255, 0.12);
     }
 
     .device-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
     }
 
     .device-meta {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 12px;
       min-width: 0;
     }
 
     .device-avatar {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
       display: grid;
       place-items: center;
-      background: rgba(124, 92, 255, 0.22);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #ddd6fe;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--label);
       flex: 0 0 auto;
     }
 
     .device-name {
-      font-weight: 700;
-      font-size: 0.94rem;
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.01em;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
     .device-sub {
-      color: var(--muted);
-      font-size: 0.77rem;
-      margin-top: 2px;
+      color: var(--label-secondary);
+      font-size: 13px;
+      margin-top: 1px;
+      font-variant-numeric: tabular-nums;
     }
+
+    .device-state-text {
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+      color: var(--label-secondary);
+    }
+
+    .device-state-text.live { color: var(--green); }
+    .device-state-text.warn { color: var(--orange); }
 
     .device-actions {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      padding-top: 8px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      gap: 10px;
+      padding-left: 48px;
     }
 
-    .device-btns { display: flex; gap: 7px; }
-
-    .empty-devices {
-      text-align: center;
-      padding: 28px 14px;
-      border-radius: 18px;
-      border: 1px dashed rgba(255, 255, 255, 0.18);
-      background: rgba(255, 255, 255, 0.02);
-      color: var(--muted);
+    .device-tuning {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: var(--label-secondary);
     }
 
-    /* Optical Orb Pairing Card */
-    .optical-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+    .tuning-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex: 0 0 auto;
     }
 
-    .token-row {
+    .stream-meta-line {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--green);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.005em;
+    }
+
+    .device-btns {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 12px 14px;
-      border-radius: 18px;
-      background: rgba(0, 0, 0, 0.28);
-      border: 1px solid rgba(56, 189, 248, 0.25);
+      gap: 6px;
     }
 
-    .token-code {
-      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-      font-size: 1.05rem;
-      font-weight: 800;
-      letter-spacing: 0.14em;
-      color: #bae6fd;
-      text-transform: uppercase;
+    .empty-devices {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 44px 24px;
+      color: var(--label-secondary);
+      font-size: 14px;
+      line-height: 1.55;
     }
 
-    .link-box {
-      display: inline-block;
-      margin-top: 6px;
-      color: #bae6fd;
-      font-size: 0.83rem;
-      overflow-wrap: anywhere;
+    .empty-devices strong {
+      color: var(--label);
+      font-weight: 600;
     }
 
-    /* Floating Right-Side Liquid Glass Pill */
-    .fab-apk {
-      position: fixed;
-      right: 24px;
-      bottom: 24px;
-      z-index: 40;
-      min-height: 52px;
-      padding: 12px 20px;
-      border-radius: 999px;
-      background: linear-gradient(145deg, rgba(124, 92, 255, 0.9), rgba(56, 189, 248, 0.82));
-      border: 1px solid rgba(255, 255, 255, 0.36);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.48),
-        0 18px 44px rgba(80, 70, 220, 0.52);
-      backdrop-filter: blur(22px) saturate(185%);
-      -webkit-backdrop-filter: blur(22px) saturate(185%);
-    }
-
-    /* Native Top-Layer <dialog> with @starting-style spring entry & scroll containment */
+    /* Layer 3: Liquid Glass Modal Sheets (iOS 27 Overlay Layer) */
     dialog.glass-dialog {
       margin: auto;
       padding: 0;
-      border: 1px solid rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 30px;
-      width: min(640px, calc(100vw - 32px));
-      max-height: 92vh;
-      background: var(--glass-strong);
-      color: var(--text);
+      width: min(540px, calc(100vw - 32px));
+      max-height: 90vh;
+      background: var(--glass-sheet);
+      color: var(--label);
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.3),
-        0 32px 90px rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(28px) saturate(185%);
-      -webkit-backdrop-filter: blur(28px) saturate(185%);
+        inset 0 1px 0 var(--glass-rim),
+        0 32px 84px rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(42px) saturate(190%);
+      -webkit-backdrop-filter: blur(42px) saturate(190%);
       opacity: 0;
-      transform: translateY(18px) scale(0.96);
+      transform: translateY(14px) scale(0.97);
       transition:
-        opacity 240ms ease,
-        transform 480ms var(--spring-physics),
-        display 240ms,
-        overlay 240ms;
+        opacity 200ms var(--ease-out),
+        transform 240ms var(--spring),
+        display 200ms,
+        overlay 200ms;
       transition-behavior: allow-discrete;
     }
 
@@ -689,7 +713,7 @@
     @starting-style {
       dialog.glass-dialog[open] {
         opacity: 0;
-        transform: translateY(18px) scale(0.96);
+        transform: translateY(14px) scale(0.97);
       }
     }
 
@@ -698,13 +722,11 @@
     }
 
     dialog.glass-dialog::backdrop {
-      overflow: hidden;
-      overscroll-behavior: contain;
-      background: rgba(3, 5, 12, 0.74);
-      backdrop-filter: blur(18px) saturate(160%);
-      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      background: rgba(0, 0, 0, 0.64);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       opacity: 0;
-      transition: opacity 240ms ease, display 240ms, overlay 240ms;
+      transition: opacity 200ms ease, display 200ms, overlay 200ms;
       transition-behavior: allow-discrete;
     }
 
@@ -722,85 +744,205 @@
       padding: 26px;
       overflow-y: auto;
       max-height: 90vh;
-    }
-
-    .stepper {
       display: flex;
-      gap: 8px;
-      margin-bottom: 20px;
+      flex-direction: column;
+      gap: 18px;
     }
 
-    .step-pip {
-      flex: 1;
-      height: 5px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
-      overflow: hidden;
-      position: relative;
-    }
-
-    .step-pip::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #7c5cff, #38bdf8, #22c55e);
-      transform: scaleX(0);
-      transform-origin: left;
-      transition: transform 340ms var(--ease-out);
-    }
-
-    .step-pip.done::after,
-    .step-pip.active::after { transform: scaleX(1); }
-
-    .step-panel { animation: glassEnter 280ms var(--ease-out) both; }
-    .step-panel[hidden] { display: none; }
-
-    .modal-footer {
+    .dialog-header {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
-      gap: 12px;
-      margin-top: 22px;
-      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .dialog-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .dialog-subtitle {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--label-secondary);
+      line-height: 1.45;
     }
 
     .spotlight-stage {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 14px;
-      padding: 16px;
-      border-radius: 26px;
-      background: radial-gradient(circle at center, rgba(16, 22, 44, 0.92), rgba(2, 4, 10, 0.98));
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      gap: 16px;
+      padding: 24px 20px 20px;
+      border-radius: 22px;
+      background: #000000;
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
 
     .spotlight-orb-wrap {
-      width: 320px;
-      height: 320px;
-      max-width: 78vw;
-      max-height: 78vw;
+      width: 312px;
+      height: 312px;
+      max-width: 74vw;
+      max-height: 74vw;
+    }
+
+    .spotlight-status-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--label-secondary);
+    }
+
+    .spotlight-status-row.live {
+      color: var(--green);
+    }
+
+    .apk-grid {
+      display: grid;
+      grid-template-columns: 180px 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .apk-qr {
+      width: 100%;
+      height: auto;
+      border-radius: 16px;
+      background: #ffffff;
+      padding: 10px;
+      display: block;
+    }
+
+    .link-box {
+      display: inline-block;
+      margin-top: 6px;
+      color: var(--blue);
+      font-weight: 600;
+      font-size: 15px;
+      text-decoration: none;
+      overflow-wrap: anywhere;
+    }
+
+    .link-box:hover { text-decoration: underline; }
+
+    .step-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .step-indicator {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--label-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .step-panel[hidden] { display: none; }
+
+    .guide-box {
+      padding: 16px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--hairline);
+      font-size: 14px;
+      color: var(--label-secondary);
+      line-height: 1.55;
+    }
+
+    .guide-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--hairline);
+    }
+
+    .guide-tab {
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--label-secondary);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 150ms ease, color 150ms ease;
+    }
+
+    .guide-tab.active {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+
+    .guide-list {
+      display: flex;
+      flex-direction: column;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--hairline);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .guide-item {
+      padding: 14px 16px;
+      font-size: 13.5px;
+      color: var(--label-secondary);
+      line-height: 1.5;
+    }
+
+    .guide-item + .guide-item {
+      border-top: 1px solid var(--hairline);
+    }
+
+    .guide-item-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--label);
+      margin-bottom: 4px;
+    }
+
+    .guide-code {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 7px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--label);
     }
 
     .toast {
       position: fixed;
       left: 50%;
-      bottom: 26px;
-      transform: translateX(-50%) translateY(16px);
+      bottom: 24px;
+      transform: translateX(-50%) translateY(12px);
       z-index: 80;
       padding: 10px 18px;
       border-radius: 999px;
-      background: rgba(18, 28, 56, 0.9);
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 14px 34px rgba(0, 0, 0, 0.48);
-      backdrop-filter: blur(20px);
-      color: #f8fafc;
-      font-size: 0.86rem;
-      font-weight: 650;
+      background: rgba(30, 33, 44, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 1px 0 var(--glass-rim), 0 12px 32px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      color: var(--label);
+      font-size: 13px;
+      font-weight: 600;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 200ms ease, transform 420ms var(--spring-physics);
+      transition: opacity 180ms ease, transform 240ms var(--spring);
     }
 
     .toast.show {
@@ -809,10 +951,10 @@
     }
 
     @media (prefers-reduced-transparency: reduce) {
-      .glass-card, .topbar, dialog.glass-dialog {
+      .glass-nav, dialog.glass-dialog, .toast {
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
-        background: #0f1526;
+        background: #181b23;
       }
     }
 
@@ -820,103 +962,115 @@
       *, *::before, *::after {
         transition-duration: 0.01s !important;
       }
-      .app-shell, .device-item, .step-panel, .dot.live::after {
-        animation: none !important;
-      }
     }
 
-    @media (max-width: 840px) {
-      .hero-card { grid-template-columns: 1fr; text-align: center; }
-      .controls-row { justify-content: center; }
-      .grid-2 { grid-template-columns: 1fr; }
-      .node-pair-grid { grid-template-columns: 1fr; text-align: left; }
-      .fab-apk { right: 16px; bottom: 16px; }
+    @media (max-width: 900px) {
+      body { padding: 14px 14px 36px; }
+      .workspace-grid { grid-template-columns: 1fr; }
+      .glass-nav { border-radius: 22px; gap: 12px; flex-wrap: wrap; }
+      .nav-links { display: none; }
+      .apk-grid { grid-template-columns: 1fr; }
+      .apk-qr { max-width: 180px; }
+      .device-actions { padding-left: 0; flex-wrap: wrap; }
     }
   </style>
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-icon"><img src="/icon.png" alt="SoundBeam icon" /></div>
-        <div>
-          <h1>SoundBeam</h1>
-      <p class="subtitle">Your audio, on every device</p>
-        </div>
-      </div>
+    <!-- Floating Liquid Glass Navigation Bar (3-Zone Contract) -->
+    <header class="glass-nav">
+      <a href="/studio" class="brand">
+        <div class="brand-icon"><img src="/icon.png" alt="SoundBeam" referrerPolicy="no-referrer" /></div>
+        <span class="brand-title">SoundBeam</span>
+      </a>
 
-      <div class="topbar-actions">
-        <span id="hostPill" class="glass-pill">
+      <nav class="nav-links" aria-label="Primary">
+        <span class="nav-link active">Host Studio</span>
+        <span id="hostPill" class="nav-telemetry" hidden>
+          <span class="nav-sep" aria-hidden="true">·</span>
           <span id="hostDot" class="dot"></span>
           <span id="hostPillText">Connecting…</span>
+          <span class="nav-sep" aria-hidden="true">·</span>
+          <span id="listenerBadge"><span id="listenerCount">0</span> linked</span>
         </span>
-        <span id="listenerBadge" class="glass-pill accent">
-          <span id="listenerCount">0</span> linked
-        </span>
-        <button id="btnOpenOnboarding" type="button" class="ghost">Help</button>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="fabApkDownload" type="button" class="nav-pill-btn">Android App</button>
+        <button id="btnOpenOnboarding" type="button" class="ghost btn-sm">Help</button>
       </div>
     </header>
 
-    <!-- Hero Card with Temporal Chrominance Modulated Particle Orb -->
-    <section id="heroCard" class="glass-card hero-card">
-      <div class="orb-column">
-        <div id="heroOrbTrigger" class="orb-frame" title="Click to open large Orb Pairing Spotlight">
-          <canvas id="hostOrbCanvas" class="orb-canvas"></canvas>
+    <!-- Main Studio Workspace (Progressive Disclosure: Minimal Pairing Stage -> Full Studio Once Paired) -->
+    <main id="workspaceGrid" class="workspace-grid is-unpaired">
+      <section id="heroCard" class="surface-panel stage-panel is-unpaired">
+        <div class="stage-orb-wrap">
+          <div id="heroOrbTrigger" class="orb-frame" title="Open Optical Pairing Orb">
+            <canvas id="hostOrbCanvas" class="orb-canvas"></canvas>
+          </div>
+          <div id="orbConversationPill" class="orb-caption">Tap Orb to pair a device</div>
         </div>
-        <div id="orbConversationPill" class="orb-caption">Broadcasting invisible optical label…</div>
-      </div>
 
-      <div class="hero-info">
-        <div>
-          <div id="status">Connecting to local relay…</div>
-          <div class="muted small" style="margin-top: 4px;">
-            Add a device to create a one-time pairing Orb. Keep both devices on the same Wi-Fi.
+        <div id="prePairBlock" class="prepair-block">
+          <h1 id="prePairTitle" class="prepair-title">Ready to Pair</h1>
+          <p id="prePairSubtitle" class="prepair-subtitle">Generate a temporary pairing Orb to connect your phone or browser.</p>
+          <div class="prepair-cta-row">
+            <button id="btnPrePair" type="button">Pair Device</button>
+            <button id="btnPrePairReconnect" type="button" class="secondary" hidden>Reconnect</button>
           </div>
         </div>
 
-        <div class="node-pair-grid">
-          <div class="mini-glass">
-            <div class="mini-label">Host Machine</div>
-            <div id="hostNodeTitle" class="mini-value">Detecting…</div>
+        <div id="stageStatusBlock" class="stage-status-block" hidden>
+          <div>
+            <div id="status">Connecting to relay…</div>
+            <div id="streamFormatHint" class="stream-meta-line" hidden>48 kHz Stereo · Low-Latency PCM</div>
           </div>
-          <div class="mini-glass">
-            <div class="mini-label">Paired Constellation</div>
-            <div id="phonesNodeTitle" class="mini-value">0 devices orbiting</div>
+
+          <div class="spec-strip">
+            <div class="spec-item">
+              <div class="spec-label">Host machine</div>
+              <div id="hostNodeTitle" class="spec-value">Detecting…</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-label">Paired devices</div>
+              <div id="phonesNodeTitle" class="spec-value">0 linked</div>
+            </div>
+          </div>
+
+          <div class="vu-wrap" aria-label="Stereo output level">
+            <div class="vu-row">
+              <span>L</span>
+              <div class="vu-bar-bg"><div id="vuLeft" class="vu-bar-fill"></div></div>
+            </div>
+            <div class="vu-row">
+              <span>R</span>
+              <div class="vu-bar-bg"><div id="vuRight" class="vu-bar-fill"></div></div>
+            </div>
+          </div>
+
+          <div class="controls-row">
+            <button id="btnShare" type="button" disabled>Start Sharing</button>
+            <button id="btnStop" type="button" class="danger" hidden>Stop Sharing</button>
+            <button id="btnConnect" type="button" class="secondary">Reconnect</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="devicesPanel" class="surface-panel devices-panel" hidden>
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h2 class="panel-title">Devices</h2>
+            <span id="liveDevicesCountPill" class="panel-count">0 online</span>
+          </div>
+          <div class="panel-actions">
+            <button id="btnPingAll" type="button" class="ghost btn-sm" hidden>Ping All</button>
+            <button id="btnAddDevice" type="button" class="btn-sm">+ Add Device</button>
           </div>
         </div>
 
-        <div class="vu-wrap" aria-label="Live stereo audio level">
-          <div class="vu-row">
-            <span>L</span>
-            <div class="vu-bar-bg"><div id="vuLeft" class="vu-bar-fill"></div></div>
-          </div>
-          <div class="vu-row">
-            <span>R</span>
-            <div class="vu-bar-bg"><div id="vuRight" class="vu-bar-fill"></div></div>
-          </div>
-        </div>
-
-        <div class="controls-row">
-          <button id="btnShare" type="button" disabled>Start Sharing (System Audio)</button>
-          <button id="btnStop" type="button" class="danger" disabled>Stop Sharing</button>
-          <button id="btnConnect" type="button" class="secondary">Reconnect</button>
-        </div>
-      </div>
-    </section>
-
-    <section class="glass-card">
-      <div class="card-header">
-        <h2 class="card-title">Devices</h2>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <button id="btnPingAll" type="button" class="ghost" hidden>Ping All</button>
-          <span id="liveDevicesCountPill" class="glass-pill">0 online</span>
-          <button id="btnAddDevice" type="button">+ Add Device</button>
-        </div>
-      </div>
-      <div id="devicesList" class="devices-list">
-        <div class="empty-devices">No devices connected yet.<br /><span class="small">Choose <strong>Add Device</strong> to create a temporary pairing Orb.</span></div>
-      </div>
-    </section>
+        <div id="devicesList" class="devices-list"></div>
+      </section>
+    </main>
 
     <div hidden aria-hidden="true">
       <input id="serverUrl" value="" />
@@ -926,105 +1080,165 @@
     </div>
   </div>
 
-  <!-- Floating Right-Side APK Pill -->
-  <button id="fabApkDownload" type="button" class="fab-apk" title="Download Android App APK">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <rect x="6" y="2" width="12" height="20" rx="2.5"></rect>
-      <path d="M12 18h.01"></path>
-      <path d="M12 7v6m0 0-2.5-2.5M12 13l2.5-2.5"></path>
-    </svg>
-    <span>Get Android App (APK)</span>
-  </button>
-
-  <!-- Native Top-Layer Optical Orb Spotlight Dialog -->
+  <!-- Liquid Glass Optical Orb Spotlight Sheet -->
   <dialog id="orbSpotlightModal" class="glass-dialog" closedby="any" aria-labelledby="spotlightTitle">
     <div class="dialog-body">
-      <div class="card-header">
+      <div class="dialog-header">
         <div>
-          <h1 id="spotlightTitle" class="card-title" style="font-size: 1.3rem;">Scan This Particle Orb</h1>
-          <div id="pairingInstructions" class="muted small">Open SoundBeam on your phone and scan this temporary Orb. It expires in two minutes.</div>
+          <h2 id="spotlightTitle" class="dialog-title">Scan Particle Orb</h2>
+          <p id="pairingInstructions" class="dialog-subtitle">Open SoundBeam on your phone and point the camera at this Orb. Expires in two minutes.</p>
         </div>
-        <button id="btnCloseSpotlight" type="button" class="ghost">Close</button>
+        <button id="btnCloseSpotlight" type="button" class="ghost btn-sm">Done</button>
       </div>
 
       <div class="spotlight-stage">
         <div class="spotlight-orb-wrap">
           <canvas id="spotlightOrbCanvas" class="orb-canvas"></canvas>
         </div>
-        <div id="spotlightLiveStatus" class="glass-pill cyan">
+        <div id="spotlightLiveStatus" class="spotlight-status-row">
           <span id="spotlightDot" class="dot ready"></span>
-          <span id="spotlightText">Broadcasting optical OOB payload at 60+ FPS…</span>
+          <span id="spotlightText">Broadcasting optical pairing signal…</span>
         </div>
-        <button id="btnCancelPairing" type="button" class="ghost btn-sm">Cancel pairing</button>
         <div class="controls-row" style="justify-content: center;">
           <button id="btnToggle30fps" type="button" class="secondary btn-sm">30fps Camera Assist: Off</button>
+          <button id="btnCancelPairing" type="button" class="ghost btn-sm">Cancel Pairing</button>
         </div>
       </div>
     </div>
   </dialog>
 
-  <!-- Android installation QR. This is only a download link, never a pairing code. -->
+  <!-- Liquid Glass Android App Download Sheet -->
   <dialog id="apkModal" class="glass-dialog" closedby="any" aria-labelledby="apkModalTitle">
     <div class="dialog-body">
-      <div class="card-header">
-        <h1 id="apkModalTitle" class="card-title" style="font-size: 1.28rem;">Get SoundBeam for Android</h1>
-        <button id="btnCloseApkModal" type="button" class="ghost">Close</button>
+      <div class="dialog-header">
+        <div>
+          <h2 id="apkModalTitle" class="dialog-title">SoundBeam for Android</h2>
+          <p id="apkModalSubtitle" class="dialog-subtitle">Scan this QR code with your phone camera to get the Android app.</p>
+        </div>
+        <button id="btnCloseApkModal" type="button" class="ghost btn-sm">Done</button>
       </div>
-      <p class="muted">Scan this QR with your phone’s camera to download the Android app. Orb scanning inside SoundBeam is reserved for pairing.</p>
-      <div id="apkUnavailable" class="empty-devices" hidden>A built APK is not available on this desktop yet.</div>
-      <div id="apkDownloadContent" style="display:grid;grid-template-columns: minmax(160px,220px) 1fr;gap:18px;align-items:center;margin-top:12px;">
-        <img id="apkDownloadQr" alt="QR code to download the SoundBeam Android app" width="220" height="220" style="width:100%;height:auto;border-radius:18px;background:white;padding:10px;" />
-        <div><div id="apkVersion" class="mini-label">Android app</div><a id="androidLink" class="link-box" target="_blank" rel="noopener noreferrer">Download APK</a><p id="apkDetails" class="muted small"></p><p id="androidError" class="muted small" style="color:#fecdd3;margin:6px 0 0" role="status"></p></div>
+
+      <div id="apkUnavailable" class="guide-box" hidden>Could not load the Android QR code.</div>
+
+      <div id="apkDownloadContent" class="apk-grid">
+        <img id="apkDownloadQr" class="apk-qr" src="/api/download-qr.svg" alt="QR code for SoundBeam Android app" width="180" height="180" referrerPolicy="no-referrer" />
+        <div>
+          <div id="apkVersion" class="spec-label">Android app</div>
+          <a id="androidLink" class="link-box" target="_blank" rel="noopener noreferrer">Open Android Setup</a>
+          <p id="apkDetails" class="dialog-subtitle" style="margin-top: 8px; font-variant-numeric: tabular-nums;"></p>
+          <p id="androidError" class="dialog-subtitle" style="margin-top: 6px; color: var(--label-secondary);" role="status"></p>
+        </div>
       </div>
-      <div class="controls-row" style="margin-top: 16px;">
-        <button id="btnCopyApkLink" type="button">Copy APK Link</button>
+
+      <div class="controls-row">
+        <button id="btnCopyApkLink" type="button" class="secondary">Copy Link</button>
       </div>
     </div>
   </dialog>
 
-  <!-- Native Top-Layer 3-Step Optical Pairing Onboarding Dialog -->
+  <!-- Liquid Glass Onboarding & Device-Based Help Sheet -->
   <dialog id="onboardingModal" class="glass-dialog" closedby="any" aria-labelledby="onboardingTitle">
     <div class="dialog-body">
-      <div class="card-header" style="margin-bottom: 10px;">
-        <span id="onboardingStepLabel" class="glass-pill accent">Step 1 of 3</span>
-        <button id="btnSkipOnboarding" type="button" class="ghost">Skip setup</button>
+      <div class="dialog-header">
+        <div>
+          <span id="onboardingStepLabel" class="step-indicator">Step 1 of 3</span>
+          <h2 id="onboardingTitle" class="dialog-title" style="margin-top: 4px;">Welcome to SoundBeam</h2>
+          <p id="onboardingSubtitle" class="dialog-subtitle" hidden>Guidance tailored to your host system and listening devices.</p>
+        </div>
+        <button id="btnSkipOnboarding" type="button" class="ghost btn-sm">Skip</button>
       </div>
 
-      <div class="stepper" aria-hidden="true">
-        <div id="pip1" class="step-pip active"></div>
-        <div id="pip2" class="step-pip"></div>
-        <div id="pip3" class="step-pip"></div>
-      </div>
+      <!-- First-Run Onboarding Panels -->
+      <div id="onboardingFlowPanels">
+        <div id="step1" class="step-panel">
+          <div class="guide-box">
+            <strong id="onboardHostTitle" style="color: var(--label);">1. Prepare Your Host Audio &amp; Wi-Fi</strong>
+            <div id="onboardHostDesc" style="margin-top: 6px;">Keep your host computer and phone on the same local Wi-Fi network for lowest latency.</div>
+            <div id="onboardHostMeta" class="step-indicator" style="margin-top: 10px;"></div>
+          </div>
+        </div>
 
-      <div id="step1" class="step-panel">
-        <h1 id="onboardingTitle" style="margin: 0 0 8px; font-size: 1.45rem;">Welcome to SoundBeam</h1>
-        <p class="muted">Stream system audio from Windows or Linux to phones with ultra-low delay, personal movie sound tunings, and Apple-inspired optical orb pairing.</p>
-        <div class="mini-glass" style="margin-top: 14px;">
-          <div class="mini-label">Before pairing</div>
-          <div id="onboardNetworkSummary" style="font-size: 1.05rem; font-weight: 700; margin-top: 6px; color: #bae6fd;">Use the same Wi-Fi network.</div>
-          <div class="muted small" style="margin-top: 8px;">Keep your phone and desktop on the same Wi-Fi.</div>
+        <div id="step2" class="step-panel" hidden>
+          <div class="guide-box">
+            <strong style="color: var(--label);">2. Get SoundBeam on Your Phone</strong>
+            <div style="margin-top: 6px;">Use the native Android app for background screen-off playback and high-speed Orb scanning, or open the mobile browser scanner.</div>
+            <div style="margin-top: 10px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <button id="btnOnboardOpenQr" type="button" class="secondary btn-sm">Show Android QR</button>
+              <a id="onboardApkLink" class="link-box" style="margin-top: 0;" target="_blank" rel="noopener noreferrer"></a>
+            </div>
+          </div>
+        </div>
+
+        <div id="step3" class="step-panel" hidden>
+          <div class="guide-box">
+            <strong style="color: var(--label);">3. Scan the Pairing Orb &amp; Share</strong>
+            <div style="margin-top: 6px;">Click <strong>Pair Device</strong> in the studio to show a temporary 2-minute optical Orb. Scan it with your phone camera, then press <strong>Start Sharing</strong>.</div>
+          </div>
         </div>
       </div>
 
-      <div id="step2" class="step-panel" hidden>
-        <h1 style="margin: 0 0 8px; font-size: 1.45rem;">Open Listener on Your Phone</h1>
-        <p class="muted">Install SoundBeam for Android, then use Scan Orb on the phone. The download QR is only for the app; pairing uses the animated Orb in this desktop app.</p>
-        <div class="mini-glass" style="margin-top: 14px;">
-          <div class="mini-label">Android APK Link</div>
-          <a id="onboardApkLink" class="link-box" target="_blank" rel="noopener noreferrer"></a>
+      <!-- Post-Onboarding Device-Based Help Panels -->
+      <div id="helpCenterPanels" hidden style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="guide-tabs" role="tablist" aria-label="Device Help Topic">
+          <button id="helpTabLinux" type="button" class="guide-tab" role="tab" data-help-tab="linux">Linux Host</button>
+          <button id="helpTabWindows" type="button" class="guide-tab" role="tab" data-help-tab="windows">Windows Host</button>
+          <button id="helpTabAndroid" type="button" class="guide-tab" role="tab" data-help-tab="android">Android App</button>
+        </div>
+
+        <div id="helpBodyLinux" class="guide-list">
+          <div class="guide-item">
+            <div class="guide-item-title">PulseAudio / PipeWire System Capture</div>
+            SoundBeam records your default desktop output monitor automatically using <span class="guide-code">pactl</span> and <span class="guide-code">parec</span>. Ensure your desktop output is not muted and <span class="guide-code">pipewire-pulse</span> or <span class="guide-code">pulseaudio-utils</span> is active.
+          </div>
+          <div class="guide-item">
+            <div class="guide-item-title">Wi-Fi &amp; Local Firewall</div>
+            Keep your Linux host and phone on the same Wi-Fi network. If your phone cannot reach the host, allow port <span class="guide-code">3000/tcp</span> in UFW or firewalld.
+            <div id="helpLinuxLanMeta" class="step-indicator" style="margin-top: 6px;"></div>
+          </div>
+          <div class="guide-item">
+            <div class="guide-item-title">Orb Camera Pairing</div>
+            Click <strong>Pair Device</strong> or <strong>+ Add Device</strong> to project a 2-minute Orb. Raise screen brightness slightly if needed, or turn on <strong>30fps Camera Assist</strong> for 30Hz cameras.
+          </div>
+        </div>
+
+        <div id="helpBodyWindows" class="guide-list" hidden>
+          <div class="guide-item">
+            <div class="guide-item-title">WASAPI Loopback Audio Capture</div>
+            SoundBeam captures Windows desktop audio natively via WASAPI loopback with zero virtual cables. Output audio normally to your speakers or headphones while sharing.
+          </div>
+          <div class="guide-item">
+            <div class="guide-item-title">Windows Defender Firewall</div>
+            Set your Wi-Fi connection to a <strong>Private</strong> network profile and allow SoundBeam / Node.js through Windows Firewall so phones can reach port <span class="guide-code">3000</span>.
+            <div id="helpWindowsLanMeta" class="step-indicator" style="margin-top: 6px;"></div>
+          </div>
+          <div class="guide-item">
+            <div class="guide-item-title">VPN &amp; Virtual Adapters</div>
+            Corporate VPNs, WSL, or Hyper-V interfaces can hide your Wi-Fi address. SoundBeam prioritizes Wi-Fi IPs automatically; pause VPN if pairing fails.
+          </div>
+        </div>
+
+        <div id="helpBodyAndroid" class="guide-list" hidden>
+          <div class="guide-item">
+            <div class="guide-item-title">Install App or Mobile Web Scanner</div>
+            Tap <strong>Android App</strong> in the top bar and scan the QR code with your phone camera to install the native APK or open the mobile camera scanner.
+          </div>
+          <div class="guide-item">
+            <div class="guide-item-title">High-Speed Orb Scanning</div>
+            Hold the phone 25–50 cm from the host Orb and keep glare low. Use the in-app <strong>Flashlight</strong> toggle only in very dark rooms.
+          </div>
+          <div class="guide-item">
+            <div class="guide-item-title">Screen-Off Background Play</div>
+            In the Android app's <strong>Settings</strong> sheet, enable <strong>Allow Background Play</strong> so audio continues smoothly when the phone screen locks.
+          </div>
         </div>
       </div>
 
-      <div id="step3" class="step-panel" hidden>
-        <h1 style="margin: 0 0 6px; font-size: 1.38rem;">Pair by Scanning the Particle Orb</h1>
-        <div class="muted small">Choose <strong>+ Add Device</strong> on the desktop to create a temporary pairing Orb, then scan it with the phone camera.</div>
-        <div class="mini-glass" style="margin-top:14px">The Orb disappears after the server confirms a successful connection. Connected devices stay in the Devices list.</div>
-      </div>
-
-      <div class="modal-footer">
-        <button id="btnOnboardBack" type="button" class="secondary" hidden>← Back</button>
+      <div id="onboardingFooterNav" class="step-nav">
+        <button id="btnOnboardBack" type="button" class="secondary btn-sm" hidden>Back</button>
+        <button id="btnReplayOnboarding" type="button" class="ghost btn-sm" hidden>Replay Setup</button>
         <div style="flex: 1;"></div>
-        <button id="btnOnboardNext" type="button" autofocus>Continue →</button>
+        <button id="btnHelpOpenQr" type="button" class="secondary btn-sm" hidden>Android App QR</button>
+        <button id="btnOnboardNext" type="button" class="btn-sm">Continue</button>
       </div>
     </div>
   </dialog>
@@ -1035,18 +1249,8 @@
   <script src="/optical-codec.js"></script>
   <script src="/orb.js"></script>
   <script>
-    const ONBOARDED_KEY = 'soundbeamHostOnboarded_v3';
+    const ONBOARDED_KEY = 'soundbeamHostOnboarded_v4';
 
-    // Pointer-reactive specular highlight across glass cards
-    for (const card of document.querySelectorAll('.glass-card')) {
-      card.addEventListener('pointermove', (e) => {
-        const r = card.getBoundingClientRect();
-        card.style.setProperty('--mx', `${e.clientX - r.left}px`);
-        card.style.setProperty('--my', `${e.clientY - r.top}px`);
-      });
-    }
-
-    // Fallback light-dismiss for browsers without native <dialog closedby="any">
     if (!('closedBy' in HTMLDialogElement.prototype)) {
       const outside = (e, dialog) => {
         const r = dialog.getBoundingClientRect();
@@ -1080,7 +1284,16 @@
     const lanAddressSelectEl = document.getElementById('lanAddressSelect');
     const lanAddressHintEl = document.getElementById('lanAddressHint');
     const portBadgeEl = document.getElementById('portBadge');
+    const workspaceGridEl = document.getElementById('workspaceGrid');
     const heroCardEl = document.getElementById('heroCard');
+    const prePairBlockEl = document.getElementById('prePairBlock');
+    const prePairTitleEl = document.getElementById('prePairTitle');
+    const prePairSubtitleEl = document.getElementById('prePairSubtitle');
+    const btnPrePair = document.getElementById('btnPrePair');
+    const btnPrePairReconnect = document.getElementById('btnPrePairReconnect');
+    const stageStatusBlockEl = document.getElementById('stageStatusBlock');
+    const streamFormatHintEl = document.getElementById('streamFormatHint');
+    const devicesPanelEl = document.getElementById('devicesPanel');
     const hostPillEl = document.getElementById('hostPill');
     const hostDotEl = document.getElementById('hostDot');
     const hostPillTextEl = document.getElementById('hostPillText');
@@ -1093,6 +1306,7 @@
 
     const fabApkDownload = document.getElementById('fabApkDownload');
     const apkModal = document.getElementById('apkModal');
+    const apkModalSubtitle = document.getElementById('apkModalSubtitle');
     const btnCloseApkModal = document.getElementById('btnCloseApkModal');
     const btnCopyApkLink = document.getElementById('btnCopyApkLink');
 
@@ -1112,25 +1326,42 @@
     const btnSkipOnboarding = document.getElementById('btnSkipOnboarding');
     const btnOnboardBack = document.getElementById('btnOnboardBack');
     const btnOnboardNext = document.getElementById('btnOnboardNext');
+    const btnReplayOnboarding = document.getElementById('btnReplayOnboarding');
+    const btnHelpOpenQr = document.getElementById('btnHelpOpenQr');
+    const btnOnboardOpenQr = document.getElementById('btnOnboardOpenQr');
     const onboardingStepLabel = document.getElementById('onboardingStepLabel');
+    const onboardingTitle = document.getElementById('onboardingTitle');
+    const onboardingSubtitle = document.getElementById('onboardingSubtitle');
+    const onboardingFlowPanels = document.getElementById('onboardingFlowPanels');
+    const helpCenterPanels = document.getElementById('helpCenterPanels');
+    const onboardHostTitle = document.getElementById('onboardHostTitle');
+    const onboardHostDesc = document.getElementById('onboardHostDesc');
+    const onboardHostMeta = document.getElementById('onboardHostMeta');
+    const helpLinuxLanMeta = document.getElementById('helpLinuxLanMeta');
+    const helpWindowsLanMeta = document.getElementById('helpWindowsLanMeta');
+    const helpBodyLinux = document.getElementById('helpBodyLinux');
+    const helpBodyWindows = document.getElementById('helpBodyWindows');
+    const helpBodyAndroid = document.getElementById('helpBodyAndroid');
+    const helpTabs = Array.from(document.querySelectorAll('[data-help-tab]'));
     const onboardApkLink = document.getElementById('onboardApkLink');
     const toastEl = document.getElementById('toast');
 
     const hostOrb = new SoundBeamOrb(document.getElementById('hostOrbCanvas'), {
       initialState: 'waiting',
-      particleCount: 240,
+      particleCount: 300,
       opticalEnabled: false,
       opticalStrength: 0.90,
     });
     const spotlightOrb = new SoundBeamOrb(document.getElementById('spotlightOrbCanvas'), {
       initialState: 'pairing',
-      particleCount: 300,
+      particleCount: 360,
       opticalEnabled: false,
       opticalStrength: 1.0,
     });
 
     let talkTimer = null;
     let isSharing = false;
+    let isInitialConnecting = true;
     let latestListeners = [];
     let activePairing = null;
     let pairingExpiryTimer = null;
@@ -1150,30 +1381,53 @@
       }, 2800);
     }
 
+    function syncHostWorkspaceMode() {
+      const paired = latestListeners.length > 0 || isSharing;
+      const offline = !socket?.connected && !isInitialConnecting;
+      workspaceGridEl.classList.toggle('is-unpaired', !paired);
+      heroCardEl.classList.toggle('is-unpaired', !paired);
+      prePairBlockEl.hidden = paired;
+      stageStatusBlockEl.hidden = !paired;
+      devicesPanelEl.hidden = !paired;
+      hostPillEl.hidden = !paired && !offline;
+      listenerBadgeEl.hidden = !paired;
+      btnPrePair.hidden = paired || offline;
+      btnPrePairReconnect.hidden = paired || !offline;
+      if (!paired) {
+        if (offline) {
+          prePairTitleEl.textContent = 'Relay Offline';
+          prePairSubtitleEl.textContent = 'Reconnect to the local relay to pair a device.';
+        } else {
+          prePairTitleEl.textContent = 'Ready to Pair';
+          prePairSubtitleEl.textContent = 'Generate a temporary pairing Orb to connect your phone or browser.';
+        }
+      }
+    }
+
     function refreshOrbRestingState() {
       const count = latestListeners.length;
-      if (!socket?.connected) {
+      if (!socket?.connected && !isInitialConnecting) {
         hostOrb.setState('disconnected');
         orbConversationPillEl.textContent = 'Relay disconnected';
       } else if (isSharing) {
         hostOrb.setState('streaming');
         orbConversationPillEl.textContent = count > 0
           ? `Streaming live to ${count} device${count === 1 ? '' : 's'}`
-          : 'Streaming • ready for orb pairing';
+          : 'Streaming live · tap Orb to pair';
       } else if (count > 0) {
         hostOrb.setState('linked');
-        orbConversationPillEl.textContent = `${count} device${count === 1 ? '' : 's'} linked • orb active`;
+        orbConversationPillEl.textContent = `${count} device${count === 1 ? '' : 's'} linked`;
       } else {
         hostOrb.setState('waiting');
-        orbConversationPillEl.textContent = 'Orb optical label active — scan to pair';
+        orbConversationPillEl.textContent = 'Tap Orb to pair a device';
       }
+      syncHostWorkspaceMode();
     }
 
     if (!serverUrlEl.value) serverUrlEl.value = window.location.origin;
     const initialServerUrl = serverUrlEl.value;
     const activePort = window.location.port || (window.location.protocol === 'https:' ? '443' : '80');
     portBadgeEl.textContent = `Port ${activePort}`;
-    if (activePort !== '3000') portBadgeEl.classList.add('warn');
 
     let toastTimer = null;
     function showToast(msg) {
@@ -1196,7 +1450,7 @@
           banner.id = 'webUpdateBanner';
           banner.type = 'button';
           banner.textContent = 'SoundBeam update ready · Reload';
-          banner.style.cssText = 'position:fixed;z-index:120;top:16px;left:50%;transform:translateX(-50%);padding:12px 18px;border:1px solid rgba(255,255,255,.28);border-radius:999px;color:#fff;background:#2865dd;box-shadow:0 12px 36px #0008;font:600 14px system-ui;cursor:pointer';
+          banner.style.cssText = 'position:fixed;z-index:120;top:16px;left:50%;transform:translateX(-50%);padding:10px 18px;border:1px solid rgba(255,255,255,.28);border-radius:999px;color:#fff;background:#0a84ff;box-shadow:0 12px 32px rgba(0,0,0,0.45);font:600 13px -apple-system,system-ui,sans-serif;cursor:pointer';
           banner.onclick = () => window.location.reload();
           document.body.append(banner);
         } catch (_) {}
@@ -1231,7 +1485,7 @@
         spotlightOrb.setVisualIdentity(activePairing.sessionId);
         btnOpenSpotlight.textContent = 'Show Pairing Orb';
         spotlightText.textContent = 'Ready to scan · expires in 2 minutes';
-        pairingInstructions.textContent = 'Scan this Orb with SoundBeam on the phone. It is unique to this pairing and expires in two minutes.';
+        pairingInstructions.textContent = 'Scan this Orb with SoundBeam on your phone. It expires in two minutes.';
       } catch (error) {
         activePairing.state = 'failed';
         spotlightOrb.setOpticalMatrix(null, { enabled: false });
@@ -1252,8 +1506,8 @@
       spotlightOrb.setOpticalOptions({ compat30fps });
       updateOpticalPairingPayload();
       showToast(compat30fps
-        ? 'Switched to 15 Hz chrominance assist for 30fps phone cameras'
-        : 'Restored 60+ FPS imperceptible temporal modulation');
+        ? '15 Hz chrominance assist enabled for 30fps cameras'
+        : '60+ FPS temporal modulation restored');
     };
 
     function setLanHint(text) {
@@ -1273,21 +1527,44 @@
       updateOpticalPairingPayload();
     }
 
+    let detectedHostPlatform = navigator.userAgent.includes('Win') ? 'win32' : 'linux';
+    let detectedLanIp = '';
+
+    function refreshPlatformGuideCopy() {
+      const isWin = detectedHostPlatform === 'win32';
+      onboardHostTitle.textContent = isWin
+        ? '1. Windows WASAPI Audio & Wi-Fi'
+        : '1. Linux PulseAudio / PipeWire & Wi-Fi';
+      onboardHostDesc.textContent = isWin
+        ? 'SoundBeam captures desktop audio natively via Windows WASAPI loopback. Keep your PC and phone on the same Wi-Fi and allow port 3000 on Private networks.'
+        : 'SoundBeam captures your default desktop output via PulseAudio / PipeWire (pactl & parec). Keep your computer and phone on the same local Wi-Fi network.';
+      const lanNote = detectedLanIp ? `Detected LAN address: ${detectedLanIp}:${activePort}` : `Local relay port: ${activePort}`;
+      onboardHostMeta.textContent = lanNote;
+      helpLinuxLanMeta.textContent = lanNote;
+      helpWindowsLanMeta.textContent = lanNote;
+    }
+    refreshPlatformGuideCopy();
+
     async function loadPairingInfo() {
       try {
         const response = await fetch('/api/pairing-info');
         if (!response.ok) throw new Error(`Pairing info lookup failed (${response.status}).`);
         const info = await response.json();
+        if (info.platform) detectedHostPlatform = info.platform;
+        if (Array.isArray(info.addresses) && info.addresses[0]?.address) {
+          detectedLanIp = info.addresses[0].address;
+        }
+        refreshPlatformGuideCopy();
         if (info.hostName) {
           const osTag = info.platform === 'win32' ? 'Windows' : info.platform === 'linux' ? 'Linux' : info.platform;
-          hostNodeTitleEl.textContent = `${info.hostName} (${osTag})`;
+          hostNodeTitleEl.textContent = `${info.hostName} · ${osTag}`;
         }
 
         const initialUrl = new URL(initialServerUrl);
         const addresses = info.addresses;
         if (['localhost', '127.0.0.1', '[::1]'].includes(initialUrl.hostname) && serverUrlEl.value === initialServerUrl) {
           if (!Array.isArray(addresses) || addresses.length === 0) {
-            setLanHint('No local network route was detected. Check that the desktop and phone are on the same Wi-Fi.');
+            setLanHint('No local network route was detected.');
           } else {
             lanAddressSelectEl.replaceChildren();
             for (const { name, address } of addresses) {
@@ -1295,7 +1572,6 @@
               opt1.value = address;
               opt1.textContent = `${address} (${name})`;
               lanAddressSelectEl.append(opt1);
-
             }
             lanAddressSelectEl.hidden = addresses.length < 2;
             lanAddressSelectEl.addEventListener('change', () => useLanAddress(lanAddressSelectEl.value));
@@ -1310,6 +1586,8 @@
         console.warn('Could not fetch pairing info:', error);
         setLanHint('Could not check local network readiness.');
         updateOpticalPairingPayload();
+      } finally {
+        maybeAutoOpenOnboarding();
       }
     }
 
@@ -1317,16 +1595,18 @@
 
     function beginPairing() {
       if (!socket?.connected) {
-        showToast('SoundBeam is reconnecting. Try again in a moment.');
+        showToast('Reconnecting to relay. Try again shortly.');
         return;
       }
+      spotlightOrb.setSuppressed(false);
       if (!orbSpotlightModal.open) orbSpotlightModal.showModal();
       if (activePairing?.state === 'displayed') {
         updateOpticalPairingPayload();
         return;
       }
       spotlightOrb.setOpticalMatrix(null, { enabled: false });
-      spotlightText.textContent = 'Creating a secure pairing session…';
+      spotlightOrb.materialize({ duration: 760 });
+      spotlightText.textContent = 'Creating pairing session…';
       pairingInstructions.textContent = 'Preparing a unique Orb for this device.';
       socket.emit('pairing.create', { serverUrl: serverUrlEl.value.trim() });
     }
@@ -1341,25 +1621,71 @@
 
     btnCancelPairing.onclick = cancelPairing;
 
+    let modalMode = 'setup';
     let currentStep = 1;
-    function renderOnboardingStep() {
+    let activeHelpTab = 'linux';
+    let autoOnboardAttempted = false;
+
+    function selectHelpTab(tab) {
+      activeHelpTab = tab;
+      for (const btn of helpTabs) {
+        const isActive = btn.dataset.helpTab === tab;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      }
+      helpBodyLinux.hidden = tab !== 'linux';
+      helpBodyWindows.hidden = tab !== 'windows';
+      helpBodyAndroid.hidden = tab !== 'android';
+    }
+
+    for (const btn of helpTabs) {
+      btn.onclick = () => selectHelpTab(btn.dataset.helpTab);
+    }
+
+    function renderOnboardingOrHelp() {
+      if (modalMode === 'help') {
+        onboardingStepLabel.hidden = true;
+        onboardingTitle.textContent = 'Device Help';
+        onboardingSubtitle.hidden = false;
+        btnSkipOnboarding.textContent = 'Close';
+        onboardingFlowPanels.hidden = true;
+        helpCenterPanels.hidden = false;
+        btnOnboardBack.hidden = true;
+        btnReplayOnboarding.hidden = false;
+        btnHelpOpenQr.hidden = false;
+        btnOnboardNext.textContent = 'Done';
+        return;
+      }
+
+      onboardingStepLabel.hidden = false;
       onboardingStepLabel.textContent = `Step ${currentStep} of 3`;
+      onboardingTitle.textContent = 'Set Up SoundBeam';
+      onboardingSubtitle.hidden = true;
+      btnSkipOnboarding.textContent = 'Skip';
+      onboardingFlowPanels.hidden = false;
+      helpCenterPanels.hidden = true;
       document.getElementById('step1').hidden = currentStep !== 1;
       document.getElementById('step2').hidden = currentStep !== 2;
       document.getElementById('step3').hidden = currentStep !== 3;
       btnOnboardBack.hidden = currentStep === 1;
-      btnOnboardNext.textContent = currentStep === 3 ? 'Finish & Open Studio →' : 'Continue →';
-
-      for (let i = 1; i <= 3; i++) {
-        const pip = document.getElementById(`pip${i}`);
-        pip.classList.toggle('done', i < currentStep);
-        pip.classList.toggle('active', i === currentStep);
-      }
+      btnReplayOnboarding.hidden = true;
+      btnHelpOpenQr.hidden = true;
+      btnOnboardNext.textContent = currentStep === 3 ? 'Get Started' : 'Continue';
     }
 
     function openOnboarding(step = 1) {
+      modalMode = 'setup';
       currentStep = step;
-      renderOnboardingStep();
+      refreshPlatformGuideCopy();
+      renderOnboardingOrHelp();
+      if (!onboardingModal.open) onboardingModal.showModal();
+    }
+
+    function openHelpCenter(tab) {
+      modalMode = 'help';
+      refreshPlatformGuideCopy();
+      selectHelpTab(tab || (detectedHostPlatform === 'win32' ? 'windows' : 'linux'));
+      renderOnboardingOrHelp();
       if (!onboardingModal.open) onboardingModal.showModal();
     }
 
@@ -1368,22 +1694,56 @@
       if (onboardingModal.open) onboardingModal.close();
     }
 
-    btnOpenOnboarding.onclick = () => openOnboarding(1);
+    function maybeAutoOpenOnboarding() {
+      if (autoOnboardAttempted) return;
+      autoOnboardAttempted = true;
+      try {
+        if (localStorage.getItem(ONBOARDED_KEY) === '1') return;
+        if (latestListeners.length > 0 || isSharing) return;
+        if (!orbSpotlightModal.open && !apkModal.open) {
+          openOnboarding(1);
+        }
+      } catch (_) {}
+    }
+
+    btnOpenOnboarding.onclick = () => {
+      if (localStorage.getItem(ONBOARDED_KEY) === '1') openHelpCenter();
+      else openOnboarding(1);
+    };
     btnSkipOnboarding.onclick = finishOnboarding;
-    btnOnboardBack.onclick = () => { if (currentStep > 1) { currentStep -= 1; renderOnboardingStep(); } };
+    btnOnboardBack.onclick = () => { if (currentStep > 1) { currentStep -= 1; renderOnboardingOrHelp(); } };
     btnOnboardNext.onclick = () => {
-      if (currentStep < 3) { currentStep += 1; renderOnboardingStep(); }
+      if (modalMode === 'help') {
+        if (onboardingModal.open) onboardingModal.close();
+        return;
+      }
+      if (currentStep < 3) { currentStep += 1; renderOnboardingOrHelp(); }
       else finishOnboarding();
     };
-
+    btnReplayOnboarding.onclick = () => openOnboarding(1);
+    btnHelpOpenQr.onclick = () => {
+      if (onboardingModal.open) onboardingModal.close();
+      loadApkInfo();
+      if (!apkModal.open) apkModal.showModal();
+    };
+    btnOnboardOpenQr.onclick = () => {
+      if (onboardingModal.open) onboardingModal.close();
+      loadApkInfo();
+      if (!apkModal.open) apkModal.showModal();
+    };
 
     function openSpotlight() { beginPairing(); }
 
+    btnPrePair.onclick = openSpotlight;
+    btnPrePairReconnect.onclick = () => connectHost();
     btnOpenSpotlight.onclick = openSpotlight;
     heroOrbTrigger.onclick = openSpotlight;
     btnCloseSpotlight.onclick = () => orbSpotlightModal.close();
 
-    fabApkDownload.onclick = () => { if (!apkModal.open) apkModal.showModal(); };
+    fabApkDownload.onclick = () => {
+      loadApkInfo();
+      if (!apkModal.open) apkModal.showModal();
+    };
     btnCloseApkModal.onclick = () => apkModal.close();
 
     async function loadApkInfo() {
@@ -1391,26 +1751,37 @@
         const response = await fetch('/api/download-info', { cache: 'no-store' });
         if (!response.ok) throw new Error('APK information unavailable');
         const info = await response.json();
-        apkUnavailable.hidden = Boolean(info.available);
-        apkDownloadContent.hidden = !info.available;
-        btnCopyApkLink.disabled = !info.available;
-        if (!info.available) {
-          androidErrorEl.textContent = 'Build the Android app before sharing its download link.';
-          return;
+        apkUnavailable.hidden = true;
+        apkDownloadContent.hidden = false;
+        apkDownloadQr.src = info.qrUrl || `/api/download-qr.svg?t=${Date.now()}`;
+        if (info.available) {
+          const downloadUrl = new URL(info.url, window.location.origin);
+          apkModalSubtitle.textContent = 'Scan this QR code with your phone camera to download the Android APK.';
+          androidLinkEl.href = downloadUrl.href;
+          androidLinkEl.textContent = `Download ${info.fileName}`;
+          onboardApkLink.href = downloadUrl.href;
+          onboardApkLink.textContent = `Download SoundBeam ${info.versionName}`;
+          apkVersionEl.textContent = `Version ${info.versionName} · Android APK`;
+          apkDetailsEl.textContent = `${(info.sizeBytes / 1048576).toFixed(1)} MB · SHA-256 ${info.sha256.slice(0, 16)}…`;
+          androidErrorEl.textContent = 'Android may ask you to confirm installing apps from this source.';
+          btnCopyApkLink.disabled = false;
+        } else {
+          const setupUrl = new URL(info.setupUrl || '/android', window.location.origin);
+          apkModalSubtitle.textContent = 'Scan this QR code on your Android phone to get the app or open the camera scanner.';
+          androidLinkEl.href = setupUrl.href;
+          androidLinkEl.textContent = 'Open Android Setup Page';
+          onboardApkLink.href = setupUrl.href;
+          onboardApkLink.textContent = 'Open Android Setup';
+          apkVersionEl.textContent = `Version ${info.versionName || 'Latest'} · Android`;
+          apkDetailsEl.textContent = 'APK binary not compiled on host yet.';
+          androidErrorEl.textContent = 'Run ./scripts/build-android.sh on host to serve a direct APK file, or scan now to launch on phone.';
+          btnCopyApkLink.disabled = false;
         }
-        const downloadUrl = new URL(info.url, window.location.origin);
-        androidLinkEl.href = downloadUrl.href;
-        androidLinkEl.textContent = `Download ${info.fileName}`;
-        onboardApkLink.href = downloadUrl.href;
-        onboardApkLink.textContent = `Download SoundBeam ${info.versionName}`;
-        apkDownloadQr.src = `/api/download-qr.svg?v=${encodeURIComponent(info.versionCode)}`;
-        apkVersionEl.textContent = `Version ${info.versionName} · Android`;
-        apkDetailsEl.textContent = `${(info.sizeBytes / 1048576).toFixed(1)} MB · SHA-256 ${info.sha256.slice(0, 16)}…`;
-        androidErrorEl.textContent = 'Android may ask you to confirm installing apps from this source.';
       } catch (_) {
+        apkDownloadQr.src = `/api/download-qr.svg?t=${Date.now()}`;
         apkUnavailable.hidden = false;
         apkDownloadContent.hidden = true;
-        androidErrorEl.textContent = 'Could not check the Android APK.';
+        androidErrorEl.textContent = 'Could not load Android download details.';
       }
     }
     loadApkInfo();
@@ -1431,13 +1802,12 @@
       listenerCountEl.textContent = String(count);
       liveDevicesCountPill.textContent = `${count} online`;
       liveDevicesCountPill.classList.toggle('live', count > 0);
-      listenerBadgeEl.classList.toggle('live', count > 0);
       btnPingAll.hidden = count === 0;
       phonesNodeTitleEl.textContent = count === 0
-        ? '0 devices orbiting'
+        ? '0 linked'
         : count === 1
           ? latestListeners[0].deviceName
-          : `${count} devices orbiting`;
+          : `${count} linked`;
 
       hostOrb.setSatellites(latestListeners.map((d) => ({
         ready: Boolean(d.audioEnabled && !d.muted && !d.hostMuted),
@@ -1452,15 +1822,13 @@
 
       spotlightLiveStatus.classList.toggle('live', count > 0);
       spotlightDot.classList.toggle('live', count > 0);
-      spotlightText.textContent = pairedLabel || 'Broadcasting optical OOB payload at 60+ FPS…';
+      spotlightText.textContent = pairedLabel || 'Broadcasting optical pairing signal…';
       spotlightOrb.setState(count > 0 ? 'linked' : 'pairing');
 
+      syncHostWorkspaceMode();
+
       if (count === 0) {
-        devicesListEl.innerHTML = `
-          <div class="empty-devices">
-            Waiting for devices to scan the orb…<br />
-            <span class="small">Open <strong>Scan Orb</strong> in the SoundBeam app and point at the swirling particle cloud.</span>
-          </div>`;
+        devicesListEl.replaceChildren();
         return;
       }
 
@@ -1479,7 +1847,7 @@
 
         const avatar = document.createElement('div');
         avatar.className = 'device-avatar';
-        avatar.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M12 18h.01"></path></svg>';
+        avatar.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M12 18h.01"></path></svg>';
 
         const textWrap = document.createElement('div');
         textWrap.style.minWidth = '0';
@@ -1490,37 +1858,51 @@
 
         const subEl = document.createElement('div');
         subEl.className = 'device-sub';
-        const authTag = device.oobVerified ? 'Orb OOB ✓' : (device.pairingMethod || 'LAN');
-        subEl.textContent = `${device.clientType || 'Browser'} • ${authTag} • ${formatElapsed(device.joinedAt || now)}`;
+        const authTag = device.oobVerified ? 'Orb Verified' : (device.pairingMethod || 'LAN');
+        subEl.textContent = `${device.clientType || 'Browser'} · ${authTag} · ${formatElapsed(device.joinedAt || now)}`;
 
         textWrap.append(nameEl, subEl);
         meta.append(avatar, textWrap);
 
-        const statePill = document.createElement('span');
+        const stateEl = document.createElement('span');
         if (device.hostMuted) {
-          statePill.className = 'glass-pill small warn';
-          statePill.textContent = 'Muted by Host';
+          stateEl.className = 'device-state-text warn';
+          stateEl.textContent = 'Muted by Host';
         } else if (device.muted) {
-          statePill.className = 'glass-pill small warn';
-          statePill.textContent = 'Phone Muted';
+          stateEl.className = 'device-state-text warn';
+          stateEl.textContent = 'Phone Muted';
         } else if (device.audioEnabled) {
-          statePill.className = 'glass-pill small live';
-          statePill.textContent = `Playing • ${device.volume ?? 100}%`;
+          stateEl.className = 'device-state-text live';
+          stateEl.textContent = `Playing · ${device.volume ?? 100}%`;
         } else {
-          statePill.className = 'glass-pill small warn';
-          statePill.textContent = 'Tap Enable Audio';
+          stateEl.className = 'device-state-text warn';
+          stateEl.textContent = 'Audio Paused';
         }
 
-        top.append(meta, statePill);
+        top.append(meta, stateEl);
 
         const actions = document.createElement('div');
         actions.className = 'device-actions';
 
         const volHint = document.createElement('span');
-        volHint.className = 'muted small';
-        volHint.textContent = device.hostMuted
+        volHint.className = 'device-tuning';
+        const presetColors = {
+          'Deep Bass': '#ff4562',
+          'Cinema IMAX': '#886aff',
+          'Crystal Voice': '#38ccff',
+          'Night Mode': '#ffa824',
+          'Action & SFX': '#2cdcf0',
+          Balanced: '#30d158',
+        };
+        const presetName = device.soundPreset || 'Balanced';
+        const dot = document.createElement('span');
+        dot.className = 'tuning-dot';
+        dot.style.background = device.hostMuted ? '#ff9f0a' : (presetColors[presetName] || '#0a84ff');
+        const hintLabel = document.createElement('span');
+        hintLabel.textContent = device.hostMuted
           ? 'Audio paused for this device'
-          : `Tuning: ${device.soundPreset || 'Balanced'}`;
+          : `${presetName} · ${device.volume ?? 100}%`;
+        volHint.append(dot, hintLabel);
 
         const btns = document.createElement('div');
         btns.className = 'device-btns';
@@ -1573,24 +1955,23 @@
     function setStatus(s) { statusEl.textContent = s; }
 
     function setHostState(mode, pillText) {
-      hostPillEl.classList.remove('live', 'accent', 'warn', 'cyan');
       hostDotEl.classList.remove('live', 'ready');
       heroCardEl.classList.remove('is-sharing');
       document.body.classList.remove('is-sharing');
       isSharing = mode === 'sharing';
+      streamFormatHintEl.hidden = !isSharing;
+      btnShare.hidden = isSharing;
+      btnStop.hidden = !isSharing;
       if (mode === 'sharing') {
-        hostPillEl.classList.add('live');
         hostDotEl.classList.add('live');
         heroCardEl.classList.add('is-sharing');
         document.body.classList.add('is-sharing');
       } else if (mode === 'connected') {
-        hostPillEl.classList.add('cyan');
         hostDotEl.classList.add('ready');
         vuLeftEl.style.width = '0%';
         vuRightEl.style.width = '0%';
         hostOrb.setAudioLevel(0, 0);
       } else {
-        hostPillEl.classList.add('warn');
         vuLeftEl.style.width = '0%';
         vuRightEl.style.width = '0%';
         hostOrb.setAudioLevel(0, 0);
@@ -1601,18 +1982,26 @@
 
     function connectHost() {
       if (socket) socket.disconnect();
-      setStatus('Connecting to local relay…');
+      isInitialConnecting = true;
+      setStatus('Connecting to relay…');
       setHostState('disconnected', 'Connecting…');
       socket = io(window.location.origin, { transports: ['websocket', 'polling'] });
 
       socket.on('connect', () => {
-        setStatus('Connected. Joining SoundBeam studio…');
+        isInitialConnecting = false;
+        setStatus('Connected. Joining studio…');
         btnConnect.textContent = 'Reconnect';
         socket.emit('join', { role: 'host' });
       });
 
+      socket.on('connect_error', () => {
+        isInitialConnecting = false;
+        setHostState('disconnected', 'Offline');
+      });
+
       socket.on('disconnect', () => {
-        setStatus('Disconnected from local relay');
+        isInitialConnecting = false;
+        setStatus('Disconnected from relay');
         setHostState('disconnected', 'Disconnected');
         btnConnect.textContent = 'Connect';
         btnShare.disabled = true;
@@ -1623,14 +2012,14 @@
           clearTimeout(pairingExpiryTimer);
           spotlightOrb.dismiss();
           spotlightText.textContent = 'Pairing paused';
-          pairingInstructions.textContent = 'The desktop connection was interrupted. Reconnect and create a new Orb.';
+          pairingInstructions.textContent = 'The connection was interrupted. Reconnect and create a new Orb.';
         }
       });
 
       socket.on('joined', ({ sharing, listenerCount, listeners, hostName, platform }) => {
         if (hostName) {
           const osTag = platform === 'win32' ? 'Windows WASAPI' : platform === 'linux' ? 'Linux Audio' : platform;
-          hostNodeTitleEl.textContent = osTag ? `${hostName} • ${osTag}` : hostName;
+          hostNodeTitleEl.textContent = osTag ? `${hostName} · ${osTag}` : hostName;
         }
         if (sharing) {
           setStatus('Streaming system audio live.');
@@ -1652,10 +2041,12 @@
         if (activePairing?.state === 'displayed') socket.emit('pairing.cancel', { sessionId: activePairing.sessionId });
         activePairing = { ...session, state: 'displayed' };
         clearTimeout(pairingExpiryTimer);
+        spotlightOrb.setSuppressed(false);
+        spotlightOrb.materialize({ duration: 780 });
         updateOpticalPairingPayload();
         spotlightOrb.setVisualIdentity(session.sessionId);
         spotlightOrb.pulse('handshake');
-        showToast('New pairing Orb is ready');
+        showToast('New pairing Orb ready');
         pairingExpiryTimer = setTimeout(() => {
           if (!activePairing || activePairing.sessionId !== session.sessionId || activePairing.state !== 'displayed') return;
           activePairing.state = 'expired';
@@ -1669,29 +2060,42 @@
 
       socket.on('pairing.completed', ({ sessionId, deviceName }) => {
         if (!activePairing || activePairing.sessionId !== sessionId || activePairing.state !== 'displayed') return;
-        activePairing.state = 'completed';
+        activePairing = null;
         clearTimeout(pairingExpiryTimer);
+        btnOpenSpotlight.textContent = '+ Add Device';
         spotlightText.textContent = `${deviceName || 'Device'} connected`;
         pairingInstructions.textContent = 'Pairing complete.';
-        spotlightOrb.dissolve(() => {
-          if (orbSpotlightModal.open) orbSpotlightModal.close();
-          activePairing = null;
-          btnOpenSpotlight.textContent = '+ Add Device';
-          refreshOrbRestingState();
-        });
+
+        if (orbSpotlightModal.open) {
+          spotlightOrb.dissolveFullscreen({
+            keepSource: false,
+            duration: 1380,
+            onComplete: () => refreshOrbRestingState(),
+          });
+          // Close the modal after the top-layer full-screen canvas takes over so particles expand unclipped
+          requestAnimationFrame(() => {
+            if (orbSpotlightModal.open) orbSpotlightModal.close();
+          });
+        } else {
+          hostOrb.dissolveFullscreen({
+            keepSource: true,
+            duration: 1280,
+            onComplete: () => refreshOrbRestingState(),
+          });
+        }
       });
 
       socket.on('pairing.authenticating', ({ sessionId }) => {
         if (!activePairing || activePairing.sessionId !== sessionId || activePairing.state !== 'displayed') return;
         spotlightOrb.pulse('handshake');
-        spotlightText.textContent = 'Phone found · verifying pairing';
-        pairingInstructions.textContent = 'The phone decoded this Orb. Verifying the one-time pairing session…';
+        spotlightText.textContent = 'Device detected · verifying pairing';
+        pairingInstructions.textContent = 'Verifying the one-time pairing session…';
       });
 
       socket.on('pairing.failed', ({ message, reason }) => {
         spotlightText.textContent = 'Could not create pairing Orb';
         pairingInstructions.textContent = message || (reason === 'invalid-host-address'
-          ? 'The desktop could not resolve its local network address. Check Wi-Fi and try again.'
+          ? 'Could not resolve a local network address. Check Wi-Fi and try again.'
           : 'Try creating a new pairing session.');
         showToast(message || 'Pairing could not start');
       });
@@ -1708,7 +2112,6 @@
         pairingInstructions.textContent = 'Pairing cancelled. Add a device to create a new Orb.';
       });
 
-
       socket.on('listeners-updated', ({ listeners }) => {
         renderListeners(listeners);
       });
@@ -1719,9 +2122,9 @@
           showToast(`${deviceName} reconnected`);
           return;
         }
-        const badge = oobVerified ? 'Orb OOB Verified ✓' : 'Paired ✓';
-        speakOrb(`${deviceName} • ${badge}`, 'handshake');
-        showToast(`${deviceName} ${oobVerified ? 'paired via Orb!' : 'paired!'}`);
+        const badge = oobVerified ? 'Orb Verified' : 'Paired';
+        speakOrb(`${deviceName} · ${badge}`, 'handshake');
+        showToast(`${deviceName} ${oobVerified ? 'paired via Orb' : 'paired'}`);
       });
 
       socket.on('listener-tuning-changed', ({ deviceName, soundPreset }) => {
@@ -1732,14 +2135,11 @@
         pingedUntil.set(id, Date.now() + 2600);
         renderListeners(latestListeners);
         if (kind === 'request-share') {
-          speakOrb(`${deviceName} wants audio!`, 'request');
-          showToast(`${deviceName} is waiting for audio — click Start Sharing`);
-          btnShare.classList.remove('pulse-cta');
-          void btnShare.offsetWidth;
-          btnShare.classList.add('pulse-cta');
+          speakOrb(`${deviceName} requested audio`, 'request');
+          showToast(`${deviceName} requested audio — press Start Sharing`);
         } else {
-          speakOrb(`${deviceName} waved 👋`, 'ping-in');
-          showToast(`${deviceName} pinged this host!`);
+          speakOrb(`${deviceName} pinged`, 'ping-in');
+          showToast(`${deviceName} pinged this host`);
         }
       });
 
@@ -1754,20 +2154,20 @@
       socket.on('share-started', () => {
         setStatus('Streaming system audio live.');
         setHostState('sharing', 'Streaming Live');
-        speakOrb('Audio beam active', 'handshake');
+        speakOrb('Audio stream active', 'handshake');
         btnShare.disabled = true;
         btnStop.disabled = false;
       });
 
       socket.on('share-stopped', () => {
-        setStatus('Host connected (not sharing).');
+        setStatus('Host ready — not sharing.');
         setHostState('connected', 'Host Ready');
         btnShare.disabled = false;
         btnStop.disabled = true;
       });
 
       socket.on('share-error', ({ message }) => {
-        setStatus('Share failed: ' + message);
+        setStatus('Audio capture unavailable: ' + message);
         setHostState('connected', 'Host Ready');
         btnShare.disabled = false;
         btnStop.disabled = true;
@@ -1778,7 +2178,7 @@
 
     btnShare.onclick = () => {
       if (!socket?.connected) {
-        setStatus('Connect to the server before starting audio capture.');
+        setStatus('Connect to the relay before starting audio capture.');
         return;
       }
       setStatus('Starting system audio capture…');
@@ -1795,7 +2195,7 @@
       if (!socket?.connected) return;
       socket.emit('ping-all-listeners');
       speakOrb('Pinging all devices…', 'ping-out');
-      showToast('Pinged all connected devices!');
+      showToast('Pinged all connected devices');
     };
 
     connectHost();
